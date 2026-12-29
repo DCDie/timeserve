@@ -26,28 +26,40 @@ class _HoursScreenState extends State<HoursScreen> {
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           title: const Text('Остановить таймер?'),
+          content: const Text(
+            'Таймер остановится, когда вы сохраните запись. '
+            '«Сбросить» удалит время без сохранения.',
+          ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Нет'),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                hoursProvider.resetTimer();
+              },
+              child: const Text('Сбросить', style: TextStyle(color: Colors.red)),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
                 final timerHours = hoursProvider.currentTimerHours;
-                hoursProvider.stopTimer();
 
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) =>
-                        AddHoursScreen(initialHours: timerHours),
+                    builder: (context) => AddHoursScreen(
+                      initialHours: timerHours,
+                      stopTimerOnSave: true,
+                    ),
                   ),
                 );
               },
-              child: const Text('Да'),
+              child: const Text('Сохранить'),
             ),
           ],
         );

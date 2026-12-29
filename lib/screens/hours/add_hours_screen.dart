@@ -10,6 +10,7 @@ import '../home/home_screen.dart';
 class AddHoursScreen extends StatefulWidget {
   final double? initialHours;
   final bool navigateToVisitsAfterSave;
+  final bool stopTimerOnSave;
 
   /// When provided the screen acts as an editor for the existing entry —
   /// fields are pre-filled with the entry's date / hours / DHD, saving
@@ -20,6 +21,7 @@ class AddHoursScreen extends StatefulWidget {
     super.key,
     this.initialHours,
     this.navigateToVisitsAfterSave = false,
+    this.stopTimerOnSave = false,
     this.entryToEdit,
   });
 
@@ -142,6 +144,8 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
             creditHours: creditHours,
           ),
         );
+        // Только после записи: выход из формы не должен терять время таймера.
+        if (widget.stopTimerOnSave) provider.stopTimer();
       }
 
       if (mounted) {
