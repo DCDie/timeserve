@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../models/territory_record.dart';
 import '../../providers/territory_records_provider.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/content_width.dart';
+import '../../widgets/unsaved_changes_guard.dart';
 
 class AddTerritoryRecordScreen extends StatefulWidget {
   final String territoryId;
@@ -20,7 +22,11 @@ class AddTerritoryRecordScreen extends StatefulWidget {
 class _AddTerritoryRecordScreenState extends State<AddTerritoryRecordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _notesController = TextEditingController();
-  DateTime _selectedDate = DateTime.now();
+  final DateTime _initialDate = DateTime.now();
+  late DateTime _selectedDate = _initialDate;
+
+  bool get _isDirty =>
+      _notesController.text.isNotEmpty || _selectedDate != _initialDate;
 
   @override
   void dispose() {
@@ -54,71 +60,83 @@ class _AddTerritoryRecordScreenState extends State<AddTerritoryRecordScreen> {
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Запись участка успешно добавлена')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Запись добавлена')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'Добавить запись',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.check),
-            onPressed: _save,
+    return UnsavedChangesGuard(
+      listenables: [_notesController],
+      isDirty: () => _isDirty,
+      child: Scaffold(
+        appBar: CustomAppBar(
+          title: 'Добавить запись',
+          leading: IconButton(
+            tooltip: 'Назад',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.maybePop(context),
           ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // Date picker
-            InkWell(
-              onTap: () => _selectDate(context),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today),
-                    const SizedBox(width: 12),
-                    Text(
-                      DateFormat('dd.MM.yyyy').format(_selectedDate),
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Notes
-            TextFormField(
-              controller: _notesController,
-              decoration: InputDecoration(
-                labelText: 'Примечание',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              textInputAction: TextInputAction.newline,
-              keyboardType: TextInputType.multiline,
-              maxLines: 6,
+          actions: [
+            IconButton(
+              tooltip: 'Сохранить',
+              icon: const Icon(Icons.check),
+              onPressed: _save,
             ),
           ],
+        ),
+        body: ContentWidth(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // Date picker
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: () => _selectDate(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today),
+                          const SizedBox(width: 12),
+                          Text(
+                            DateFormat('dd.MM.yyyy').format(_selectedDate),
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Notes
+                TextFormField(
+                  controller: _notesController,
+                  decoration: InputDecoration(
+                    labelText: 'Примечание',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  textInputAction: TextInputAction.newline,
+                  keyboardType: TextInputType.multiline,
+                  maxLines: 6,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

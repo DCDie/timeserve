@@ -1,5 +1,6 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+
+import '../../utils/photo_storage.dart';
 
 class PhotoViewerScreen extends StatefulWidget {
   final List<String> photoPaths;
@@ -57,10 +58,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             child: InteractiveViewer(
               minScale: 0.5,
               maxScale: 4.0,
-              child: Image.file(
-                File(widget.photoPaths[index]),
-                fit: BoxFit.contain,
-              ),
+              child: StoredPhoto(widget.photoPaths[index], fit: BoxFit.contain),
             ),
           );
         },

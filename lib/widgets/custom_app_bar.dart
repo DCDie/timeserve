@@ -17,13 +17,19 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // В тёмной теме primary светлый, белые значки на нём не читаются.
+    final dark = colorScheme.brightness == Brightness.dark;
+    final foreground = dark
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onPrimary;
     final titleWidget = showLogo
         ? Row(
             children: [
               AppLogo(
                 size: 32,
                 showShadow: false,
-                borderColor: Colors.white.withOpacity(0.35),
+                borderColor: foreground.withValues(alpha: 0.35),
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
@@ -35,8 +41,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: titleWidget,
       leading: leading,
       actions: actions,
-      backgroundColor: Theme.of(context).colorScheme.primary,
-      foregroundColor: Colors.white,
+      backgroundColor: dark
+          ? colorScheme.primaryContainer
+          : colorScheme.primary,
+      foregroundColor: foreground,
       elevation: 0,
     );
   }

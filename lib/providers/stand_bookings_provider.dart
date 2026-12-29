@@ -77,7 +77,8 @@ class StandBookingsProvider with ChangeNotifier {
           throw FormatException('Неверный формат URL');
         }
       } catch (e) {
-        _error = 'Неверный формат адреса сайта: ${e.toString()}';
+        debugPrint('Stand URL error: $e');
+        _error = 'Неверный адрес сайта стенда. Проверьте его в настройках.';
         _bookings = [];
         _lastFetchTime = DateTime.now();
         _isLoading = false;
@@ -135,20 +136,24 @@ class StandBookingsProvider with ChangeNotifier {
             '2. Правильность адреса сайта\n'
             '3. Доступность сайта e-stand.md';
       } else {
-        _error = 'Ошибка сети: ${e.message}';
+        debugPrint('Stand network error: $e');
+        _error = 'Нет соединения. Проверьте интернет и повторите.';
       }
       _bookings = [];
       _lastFetchTime = DateTime.now();
     } on FormatException catch (e) {
-      _error = 'Ошибка формата URL: ${e.message}';
+      debugPrint('Stand format error: $e');
+      _error = 'Сайт вернул непонятный ответ. Проверьте его адрес в настройках.';
       _bookings = [];
       _lastFetchTime = DateTime.now();
     } on Exception catch (e) {
-      _error = 'Ошибка: ${e.toString()}';
+      debugPrint('Stand request error: $e');
+      _error = 'Не удалось связаться с сайтом. Проверьте интернет и повторите.';
       _bookings = [];
       _lastFetchTime = DateTime.now();
     } catch (e) {
-      _error = 'Неизвестная ошибка: ${e.toString()}';
+      debugPrint('Stand unknown error: $e');
+      _error = 'Не удалось загрузить записи. Повторите позже.';
       _bookings = [];
       _lastFetchTime = DateTime.now();
     } finally {

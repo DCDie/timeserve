@@ -3,6 +3,56 @@ import 'package:flutter/foundation.dart';
 import '../models/territory_house.dart';
 import '../services/storage_service.dart';
 
+const int maxApartmentsPerRange = 300;
+
+/// Проверка диапазона «от–до» при создании квартир.
+String? validateApartmentRange(String fromText, String toText) {
+  if (fromText.trim().isEmpty || toText.trim().isEmpty) {
+    return 'Заполните оба поля';
+  }
+  final from = int.tryParse(fromText.trim());
+  final to = int.tryParse(toText.trim());
+  if (from == null || to == null || from < 1 || to < 1) {
+    return 'Только положительные числа';
+  }
+  if (from > to) return '«От» должно быть ≤ «До»';
+  if (to - from >= maxApartmentsPerRange) {
+    return 'Не больше $maxApartmentsPerRange квартир за раз';
+  }
+  return null;
+}
+
+/// Русская форма слова для числа: 1 квартира, 2 квартиры, 5 квартир.
+String pluralRu(int n, String one, String few, String many) {
+  final tens = n % 100;
+  final units = n % 10;
+  if (tens >= 11 && tens <= 14) return many;
+  if (units == 1) return one;
+  if (units >= 2 && units <= 4) return few;
+  return many;
+}
+
+/// «дом 2» раньше «дом 12»: числа внутри меток сравниваются как числа.
+int compareHouseLabels(String a, String b) {
+  final prefix = RegExp(r'^\s*(дом|кв\.?)\s*');
+  final chunk = RegExp(r'\d+|\D+');
+  List<String> split(String label) => chunk
+      .allMatches(label.toLowerCase().replaceFirst(prefix, ''))
+      .map((m) => m[0]!)
+      .toList();
+  final left = split(a);
+  final right = split(b);
+  for (var i = 0; i < left.length && i < right.length; i++) {
+    final x = int.tryParse(left[i]);
+    final y = int.tryParse(right[i]);
+    final result = x != null && y != null
+        ? x.compareTo(y)
+        : left[i].compareTo(right[i]);
+    if (result != 0) return result;
+  }
+  return left.length.compareTo(right.length);
+}
+
 class TerritoryHousesProvider with ChangeNotifier {
   final StorageService _storageService;
   List<TerritoryHouse> _houses = [];
@@ -18,7 +68,7 @@ class TerritoryHousesProvider with ChangeNotifier {
     notifyListeners();
 
     _houses = _storageService.getTopLevelHousesForTerritory(territoryId);
-    _houses.sort((a, b) => b.id.compareTo(a.id));
+    _houses.sort((a, b) => compareHouseLabels(a.label, b.label));
 
     _isLoading = false;
     notifyListeners();
@@ -26,12 +76,7 @@ class TerritoryHousesProvider with ChangeNotifier {
 
   List<TerritoryHouse> getApartmentsForHouse(String parentHouseId) {
     final apartments = _storageService.getApartmentsForHouse(parentHouseId);
-    apartments.sort((a, b) {
-      final ai = int.tryParse(a.label);
-      final bi = int.tryParse(b.label);
-      if (ai != null && bi != null) return ai.compareTo(bi);
-      return a.label.compareTo(b.label);
-    });
+    apartments.sort((a, b) => compareHouseLabels(a.label, b.label));
     return apartments;
   }
 

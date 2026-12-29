@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/hour_entry.dart';
+import '../utils/status_colors.dart';
 import '../utils/time_formatter.dart';
 
 /// Ячейки сетки календаря: хвост предыдущего месяца, добивающий первую
@@ -31,6 +32,9 @@ class HoursCalendar extends StatefulWidget {
   final DateTime? initialMonth;
   final DateTime? selectedDay;
 
+  /// Часы выбранного месяца, идущие в отчёт (с потолком 55 для ДХД).
+  final double? reportHours;
+
   const HoursCalendar({
     super.key,
     required this.hourEntries,
@@ -38,6 +42,7 @@ class HoursCalendar extends StatefulWidget {
     this.onDaySelected,
     this.initialMonth,
     this.selectedDay,
+    this.reportHours,
   });
 
   @override
@@ -121,16 +126,27 @@ class _HoursCalendarState extends State<HoursCalendar> {
     final days = _getDaysInMonth(_selectedMonth);
     final totalHours = _getTotalHoursForMonth(_selectedMonth);
     final now = DateTime.now();
+    final colorScheme = Theme.of(context).colorScheme;
+    // Сетка растёт с системным шрифтом только до 1.3: дальше семь колонок
+    // не помещаются. Полное значение читает VoiceOver.
+    final gridScaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.3);
+    final reportHours = widget.reportHours;
+    final capped =
+        reportHours != null &&
+        TimeFormatter.formatHoursToTime(reportHours) !=
+            TimeFormatter.formatHoursToTime(totalHours);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16.0),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colorScheme.fieldFill,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.1),
+            color: colorScheme.shadow.withValues(alpha: 0.05),
             spreadRadius: 1,
             blurRadius: 4,
             offset: const Offset(0, 2),
@@ -145,16 +161,25 @@ class _HoursCalendarState extends State<HoursCalendar> {
             children: [
               IconButton(
                 icon: const Icon(Icons.chevron_left),
+                tooltip: 'Предыдущий месяц',
                 onPressed: _previousMonth,
               ),
-              Text(
-                _capitalizeFirst(DateFormat.yMMMM('ru').format(_selectedMonth)),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _capitalizeFirst(
+                      DateFormat.yMMMM('ru').format(_selectedMonth),
                     ),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
+                tooltip: 'Следующий месяц',
                 onPressed: _nextMonth,
               ),
             ],
@@ -169,9 +194,10 @@ class _HoursCalendarState extends State<HoursCalendar> {
                       child: Center(
                         child: Text(
                           day,
+                          textScaler: gridScaler,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade600,
+                                color: colorScheme.mutedText,
                               ),
                         ),
                       ),
@@ -183,13 +209,14 @@ class _HoursCalendarState extends State<HoursCalendar> {
           
           // Calendar grid
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              // На планшете квадратные ячейки не помещаются на экран.
-              childAspectRatio: MediaQuery.sizeOf(context).width >= 600 ? 2.0 : 1.0,
-              crossAxisSpacing: 4,
+              // Три строки (число, часы, ДХД) плюс рамка.
+              mainAxisExtent: gridScaler.scale(45) + 8,
+              crossAxisSpacing: 2,
               mainAxisSpacing: 4,
             ),
             itemCount: days.length,
@@ -213,7 +240,7 @@ class _HoursCalendarState extends State<HoursCalendar> {
                   dayKey.month == widget.selectedDay!.month &&
                   dayKey.day == widget.selectedDay!.day;
 
-              return Material(
+              final cell = Material(
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: isCurrentMonthDay
@@ -247,41 +274,75 @@ class _HoursCalendarState extends State<HoursCalendar> {
                       children: [
                         Text(
                           day.day.toString(),
+                          textScaler: gridScaler,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: isCurrentMonthDay
-                                    ? (isSelected || isToday
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Colors.black)
-                                    : Colors.grey.shade300,
+                                    ? (isSelected
+                                        ? colorScheme.onPrimaryContainer
+                                        : (isToday
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurface))
+                                    : colorScheme.outlineVariant,
                                 fontWeight: (isSelected || isToday) ? FontWeight.bold : FontWeight.normal,
                               ),
                         ),
                         if (hasHours && isCurrentMonthDay)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              TimeFormatter.formatHoursToTime(hours),
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context).colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 10,
-                                  ),
+                            // Узкая ячейка: трёхзначные часы ужимаются.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                TimeFormatter.formatHoursToTime(hours),
+                                textScaler: gridScaler,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: isSelected
+                                          ? colorScheme.onPrimaryContainer
+                                          : colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      letterSpacing: 0,
+                                    ),
+                              ),
                             ),
                           ),
                         if (hasCredit && isCurrentMonthDay)
-                          Text(
-                            'ДХД',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Colors.green.shade700,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 8,
-                                  letterSpacing: 0.3,
-                                ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'ДХД',
+                              textScaler: gridScaler,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: isSelected
+                                        ? colorScheme.onPrimaryContainer
+                                        : colorScheme.successText,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 10,
+                                    letterSpacing: 0,
+                                  ),
+                            ),
                           ),
                       ],
                     ),
                   ),
                 ),
+              );
+
+              if (!isCurrentMonthDay) return ExcludeSemantics(child: cell);
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                label: [
+                  DateFormat('d MMMM', 'ru').format(day),
+                  if (hasHours) TimeFormatter.formatHoursToTime(hours),
+                  if (hasCredit)
+                    'ДХД ${TimeFormatter.formatHoursToTime(dayCredit)}',
+                ].join(', '),
+                onTap: () => widget.onDaySelected?.call(dayKey),
+                excludeSemantics: true,
+                child: cell,
               );
             },
           ),
@@ -292,7 +353,7 @@ class _HoursCalendarState extends State<HoursCalendar> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
+              color: colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
@@ -301,18 +362,30 @@ class _HoursCalendarState extends State<HoursCalendar> {
                 Icon(
                   Icons.access_time,
                   size: 16,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Всего за месяц: ${TimeFormatter.formatHoursToTime(totalHours)}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                Flexible(
+                  child: Text(
+                    'Записано за месяц: ${TimeFormatter.formatHoursToTime(totalHours)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
                 ),
               ],
             ),
           ),
+          if (capped) ...[
+            const SizedBox(height: 8),
+            Text(
+              'В отчёт часы с ДХД идут не больше 55 за месяц.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.mutedText,
+                  ),
+            ),
+          ],
         ],
       ),
     );

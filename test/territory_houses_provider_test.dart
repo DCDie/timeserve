@@ -51,7 +51,7 @@ class FakeTerritoryHousesStorageService extends StorageService {
 
 void main() {
   group('TerritoryHousesProvider', () {
-    test('loads houses for territory sorted by id descending', () async {
+    test('loads houses for territory sorted by label number', () async {
       final storage = FakeTerritoryHousesStorageService();
       await storage.addTerritoryHouse(
         TerritoryHouse(
@@ -82,8 +82,8 @@ void main() {
       await provider.loadHousesForTerritory('t-1');
 
       expect(provider.houses.length, 2);
-      expect(provider.houses.first.id, '3');
-      expect(provider.houses.last.id, '1');
+      expect(provider.houses.first.id, '1');
+      expect(provider.houses.last.id, '3');
     });
 
     test('add/update/delete refreshes current territory houses', () async {

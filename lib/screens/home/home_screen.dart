@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/status_colors.dart';
 import '../../utils/widget_launcher.dart';
 import '../../widgets/quick_add_hours_sheet.dart';
 import '../../widgets/quick_add_house_sheet.dart';
@@ -98,43 +99,51 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Theme.of(context).colorScheme.primary,
-        unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart_outlined),
-            activeIcon: Icon(Icons.bar_chart),
-            label: 'Статистика',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Посещения',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.access_time_outlined),
-            activeIcon: Icon(Icons.access_time),
-            label: 'Главное',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.public_outlined),
-            activeIcon: Icon(Icons.public),
-            label: 'Участки',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            activeIcon: Icon(Icons.settings),
-            label: 'Настройки',
-          ),
-        ],
+      // shortcut: подписи вкладок растут только до 1.0, иначе пять не влезают;
+      // убрать, если вкладок станет меньше.
+      bottomNavigationBar: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.0,
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: Theme.of(context).colorScheme.primary,
+          unselectedItemColor: Theme.of(context).colorScheme.mutedText,
+          // Все пять подписей целиком на ширине 375.
+          selectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
+          unselectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bar_chart_outlined),
+              activeIcon: Icon(Icons.bar_chart),
+              label: 'Статистика',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'Посещения',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.access_time_outlined),
+              activeIcon: Icon(Icons.access_time),
+              label: 'Главное',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.public_outlined),
+              activeIcon: Icon(Icons.public),
+              label: 'Участки',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings_outlined),
+              activeIcon: Icon(Icons.settings),
+              label: 'Настройки',
+            ),
+          ],
+        ),
       ),
     );
   }

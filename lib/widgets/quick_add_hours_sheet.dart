@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../models/hour_entry.dart';
 import '../providers/hours_provider.dart';
+import '../utils/status_colors.dart';
 import '../utils/time_formatter.dart';
+import 'long_day_dialog.dart';
+import 'unsaved_changes_guard.dart';
 
 class QuickAddHoursSheet extends StatefulWidget {
   const QuickAddHoursSheet({super.key});
@@ -13,7 +16,8 @@ class QuickAddHoursSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      // Смахивание закрывает лист мимо вопроса о несохранённом.
+      enableDrag: false,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -29,8 +33,10 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _hoursController = TextEditingController();
   final TextEditingController _creditController = TextEditingController();
-  DateTime _selectedDate = DateTime.now();
+  final DateTime _openedDate = DateTime.now();
+  late DateTime _selectedDate = _openedDate;
   bool _isSaving = false;
+  String? _errorText;
 
   @override
   void dispose() {
@@ -53,7 +59,10 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
 
     try {
       var hours = 0.0;
@@ -61,11 +70,7 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
       if (hoursText.isNotEmpty) {
         final parsed = TimeFormatter.parseHoursInput(hoursText);
         if (parsed == null || parsed < 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Некорректные часы (например 1:15 или 1.25)'),
-            ),
-          );
+          setState(() => _errorText = 'Некорректные часы (например 1:15 или 1.25)');
           return;
         }
         hours = parsed;
@@ -76,22 +81,18 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
       if (creditText.isNotEmpty) {
         final parsed = TimeFormatter.parseHoursInput(creditText);
         if (parsed == null || parsed < 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Некорректный ДХД (например 1:30 или 1.5)'),
-            ),
-          );
+          setState(() => _errorText = 'Некорректный ДХД (например 1:30 или 1.5)');
           return;
         }
         creditHours = parsed;
       }
 
       if (hours <= 0 && creditHours <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Введите часы или кредит часов (ДХД)'),
-          ),
-        );
+        setState(() => _errorText = 'Введите часы или кредит часов (ДХД)');
+        return;
+      }
+
+      if (!await confirmLongDay(context, hours, creditHours) || !mounted) {
         return;
       }
 
@@ -103,8 +104,9 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
       await context.read<HoursProvider>().addHourEntry(entry);
 
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text(
             'Записано за ${DateFormat('dd.MM.yyyy').format(_selectedDate)}',
@@ -112,10 +114,12 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
         ),
       );
     } catch (e) {
+      debugPrint('Error saving hour entry: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Не удалось сохранить: $e')));
+      setState(
+        () => _errorText =
+            'Не удалось сохранить. Проверьте свободное место и повторите.',
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -124,11 +128,11 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    final sheet = Padding(
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
-        top: 8,
+        top: 24,
         bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
       ),
       child: SingleChildScrollView(
@@ -148,34 +152,39 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
               Text(
                 'Отчёт за выбранный день',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
+                  color: theme.colorScheme.mutedText,
                 ),
               ),
               const SizedBox(height: 16),
 
-              Material(
-                color: Colors.transparent,
+              Semantics(
+                button: true,
                 child: InkWell(
                   onTap: _pickDate,
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: theme.colorScheme.outlineVariant),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
                         const Icon(Icons.calendar_today_outlined),
                         const SizedBox(width: 12),
-                        Text(
-                          DateFormat('dd.MM.yyyy').format(_selectedDate),
-                          style: theme.textTheme.bodyLarge,
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              DateFormat('dd.MM.yyyy').format(_selectedDate),
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
                         ),
-                        const Spacer(),
                         Icon(
                           Icons.arrow_drop_down,
-                          color: Colors.grey.shade600,
+                          color: theme.colorScheme.mutedText,
                         ),
                       ],
                     ),
@@ -194,7 +203,7 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
                   ),
                   prefixIcon: const Icon(Icons.access_time),
                 ),
-                keyboardType: TextInputType.text,
+                keyboardType: TextInputType.datetime,
                 textInputAction: TextInputAction.next,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) return null;
@@ -217,7 +226,7 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
                   ),
                   prefixIcon: const Icon(Icons.school_outlined),
                 ),
-                keyboardType: TextInputType.text,
+                keyboardType: TextInputType.datetime,
                 textInputAction: TextInputAction.done,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) return null;
@@ -230,16 +239,24 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
               ),
               const SizedBox(height: 20),
 
+              if (_errorText != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _errorText!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+
               FilledButton.icon(
                 onPressed: _isSaving ? null : _save,
                 icon: _isSaving
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.check),
                 label: const Text('Сохранить'),
@@ -251,6 +268,14 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
           ),
         ),
       ),
+    );
+    return UnsavedChangesGuard(
+      listenables: [_hoursController, _creditController],
+      isDirty: () =>
+          _selectedDate != _openedDate ||
+          _hoursController.text.isNotEmpty ||
+          _creditController.text.isNotEmpty,
+      child: sheet,
     );
   }
 }

@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -7,8 +6,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/territory_house.dart';
@@ -17,8 +14,14 @@ import '../../providers/territory_houses_provider.dart';
 import '../../services/storage_service.dart';
 import '../../utils/maps_launcher.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../utils/photo_storage.dart';
+import '../../utils/status_colors.dart';
+import '../../widgets/content_width.dart';
+import '../../widgets/unsaved_changes_guard.dart';
 import '../visits/add_visit_screen.dart';
 import '../visits/visit_detail_screen.dart';
+import 'house_detail_screen.dart';
+import 'photo_viewer_screen.dart';
 import 'select_house_location_screen.dart';
 
 class EditTerritoryHouseScreen extends StatefulWidget {
@@ -67,15 +70,26 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
   LatLng? _currentDeviceLocation;
   bool _isLoadingLocation = false;
   late bool _viewMode;
-  late bool _geoInitiallyMissing;
-  late bool _notesInitiallyEmpty;
-  late bool _photosInitiallyEmpty;
+  bool _saved = false;
 
-  bool get _canEditGeo => !_viewMode || _geoInitiallyMissing;
-  bool get _canEditPhotos => !_viewMode || _photosInitiallyEmpty;
-  bool get _canEditNotes => !_viewMode || _notesInitiallyEmpty;
-  bool get _hasFillableEmptyFields =>
-      _geoInitiallyMissing || _photosInitiallyEmpty || _notesInitiallyEmpty;
+  List<String> get _initialPhotos => widget.house?.photoPaths ?? const [];
+
+  bool get _isDirty {
+    final house = widget.house;
+    return _labelController.text != (house?.label ?? '') ||
+        _notesController.text != (house?.notes ?? '') ||
+        _rangeFromController.text.isNotEmpty ||
+        _rangeToController.text.isNotEmpty ||
+        _unitType !=
+            (house?.unitType ??
+                widget.initialUnitType ??
+                HouseUnitType.house) ||
+        _language != (house?.language ?? HouseLanguage.ru) ||
+        _isHardRefusal != (house?.isHardRefusal ?? false) ||
+        _latitude != house?.latitude ||
+        _longitude != house?.longitude ||
+        !listEquals(_photoPaths, _initialPhotos);
+  }
 
   bool get _showRangeFields {
     if (_viewMode) return false;
@@ -93,18 +107,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
     final fromText = _rangeFromController.text.trim();
     final toText = _rangeToController.text.trim();
     if (fromText.isEmpty && toText.isEmpty) return null;
-    if (fromText.isEmpty || toText.isEmpty) {
-      return 'Заполните оба поля';
-    }
-    final from = int.tryParse(fromText);
-    final to = int.tryParse(toText);
-    if (from == null || to == null || from < 1 || to < 1) {
-      return 'Только положительные числа';
-    }
-    if (from > to) {
-      return '«От» должно быть ≤ «До»';
-    }
-    return null;
+    return validateApartmentRange(fromText, toText);
   }
 
   @override
@@ -124,9 +127,6 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
     _longitude = widget.house?.longitude;
     _photoPaths = List<String>.from(widget.house?.photoPaths ?? const []);
     _viewMode = widget.isEditMode && widget.openInViewMode;
-    _geoInitiallyMissing = _latitude == null || _longitude == null;
-    _notesInitiallyEmpty = (widget.house?.notes ?? '').trim().isEmpty;
-    _photosInitiallyEmpty = _photoPaths.isEmpty;
 
     _tryFetchDeviceLocationSilently();
   }
@@ -166,22 +166,22 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
       final XFile? image = await _picker.pickImage(source: source);
       if (image == null) return;
 
-      final Directory appDir = await getApplicationDocumentsDirectory();
-      final String fileName = path.basename(image.path);
-      final String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
-      final String newPath =
-          path.join(appDir.path, 'house_${timestamp}_$fileName');
-
-      await File(image.path).copy(newPath);
-
-      if (!mounted) return;
+      final stored = await PhotoStorage.save(image.path, prefix: 'house');
+      if (!mounted) {
+        PhotoStorage.delete([stored]);
+        return;
+      }
       setState(() {
-        _photoPaths.add(newPath);
+        _photoPaths.add(stored);
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ошибка при загрузке изображения: $e')),
+        const SnackBar(
+          content: Text(
+            'Не удалось добавить фото. Разрешите доступ в настройках и повторите.',
+          ),
+        ),
       );
     }
   }
@@ -214,22 +214,20 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
   }
 
   void _removePhoto(int index) {
-    setState(() {
-      final photoPath = _photoPaths[index];
-      try {
-        final file = File(photoPath);
-        if (file.existsSync()) {
-          file.deleteSync();
-        }
-      } catch (_) {
-        // Ignore.
-      }
-      _photoPaths.removeAt(index);
-    });
+    final photo = _photoPaths[index];
+    // Уже сохранённые файлы удаляются только после сохранения формы.
+    if (!_initialPhotos.contains(photo)) PhotoStorage.delete([photo]);
+    setState(() => _photoPaths.removeAt(index));
   }
 
   @override
   void dispose() {
+    // Фото, выбранные в этой форме, но не сохранённые.
+    if (!_saved) {
+      PhotoStorage.delete(
+        _photoPaths.where((photo) => !_initialPhotos.contains(photo)),
+      );
+    }
     _labelController.dispose();
     _notesController.dispose();
     _rangeFromController.dispose();
@@ -283,10 +281,14 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
         _currentDeviceLocation = LatLng(position.latitude, position.longitude);
       });
       _recenterPreviewMap();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось получить геолокацию: $e')),
+        const SnackBar(
+          content: Text(
+            'Не удалось получить геолокацию. Включите её и разрешите в настройках.',
+          ),
+        ),
       );
     } finally {
       if (mounted) {
@@ -313,73 +315,82 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
         height: 220,
         child: Stack(
           children: [
-            FlutterMap(
-              mapController: _previewMapController,
-              options: MapOptions(
-                initialCenter: initialCenter,
-                initialZoom: initialZoom,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
-                ),
-                onTap: _canEditGeo ? (_, __) => _openMapSelector() : null,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.timeserve.app',
-                ),
-                MarkerLayer(
-                  markers: [
-                    if (currentPoint != null)
-                      Marker(
-                        point: currentPoint,
-                        width: 22,
-                        height: 22,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.blue,
-                            shape: BoxShape.circle,
-                            border:
-                                Border.all(color: Colors.white, width: 3),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 4,
+            // Карта не перехватывает прокрутку страницы; тап открывает выбор.
+            GestureDetector(
+              onTap: _viewMode ? null : _openMapSelector,
+              child: AbsorbPointer(
+                child: FlutterMap(
+                  mapController: _previewMapController,
+                  options: MapOptions(
+                    initialCenter: initialCenter,
+                    initialZoom: initialZoom,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.timeserve.app',
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        if (currentPoint != null)
+                          Marker(
+                            point: currentPoint,
+                            width: 22,
+                            height: 22,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.blue,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.25),
+                                    blurRadius: 4,
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                        if (markerPoint != null)
+                          Marker(
+                            point: markerPoint,
+                            width: 44,
+                            height: 44,
+                            child: const Icon(
+                              Icons.location_on,
+                              size: 44,
+                              color: Colors.red,
+                            ),
+                          ),
+                      ],
+                    ),
+                    // Слева и мелким шрифтом: справа внизу кнопка «Открыть карту».
+                    MediaQuery.withNoTextScaling(
+                  child: DefaultTextStyle.merge(
+                      style: const TextStyle(fontSize: 11),
+                      child: const SimpleAttributionWidget(
+                        source: Text('OpenStreetMap contributors'),
+                        alignment: Alignment.bottomLeft,
                       ),
-                    if (markerPoint != null)
-                      Marker(
-                        point: markerPoint,
-                        width: 44,
-                        height: 44,
-                        child: const Icon(
-                          Icons.location_on,
-                          size: 44,
-                          color: Colors.red,
-                        ),
-                      ),
+                    ),
+                ),
                   ],
                 ),
-                // Слева и мелким шрифтом: справа внизу кнопка «Открыть карту».
-                DefaultTextStyle.merge(
-                  style: const TextStyle(fontSize: 11),
-                  child: const SimpleAttributionWidget(
-                    source: Text('OpenStreetMap contributors'),
-                    alignment: Alignment.bottomLeft,
-                  ),
-                ),
-              ],
+              ),
             ),
-            if (_canEditGeo)
+            if (!_viewMode)
               Positioned(
                 right: 8,
                 bottom: 8,
                 child: Material(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.fieldFill,
                   elevation: 2,
                   shape: const CircleBorder(),
                   child: IconButton(
@@ -389,7 +400,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                   ),
                 ),
               ),
-            if (!hasMarker && _canEditGeo)
+            if (!hasMarker && !_viewMode)
               Positioned(
                 left: 8,
                 top: 8,
@@ -399,7 +410,8 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: Theme.of(context).colorScheme.fieldFill
+                        .withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
@@ -428,20 +440,6 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
       }
     }
 
-    final oldPhotos = widget.house?.photoPaths ?? const <String>[];
-    for (final oldPhoto in oldPhotos) {
-      if (!_photoPaths.contains(oldPhoto)) {
-        try {
-          final file = File(oldPhoto);
-          if (file.existsSync()) {
-            await file.delete();
-          }
-        } catch (_) {
-          // Ignore.
-        }
-      }
-    }
-
     final payload = TerritoryHouse(
       id: widget.house?.id,
       territoryId: widget.territoryId,
@@ -463,8 +461,14 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
         ? (rangeTo - rangeFrom + 1)
         : 0;
 
+    _saved = true;
+    final removedPhotos = _initialPhotos
+        .where((photo) => !_photoPaths.contains(photo))
+        .toList();
+
     if (widget.isEditMode) {
       await provider.updateTerritoryHouse(payload);
+      PhotoStorage.delete(removedPhotos);
       if (rangeFrom != null && rangeTo != null) {
         await provider.addApartmentsRange(
           parentHouseId: payload.id,
@@ -486,14 +490,16 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
 
     if (!mounted) return;
     Navigator.pop(context, true);
+    final isHouse = _unitType == HouseUnitType.house;
     final message = widget.isEditMode
-        ? 'Дом/квартира обновлены'
+        ? (isHouse ? 'Дом обновлён' : 'Квартира обновлена')
         : createdApartments > 0
-        ? 'Дом и $createdApartments квартир(ы) добавлены'
-        : 'Дом/квартира добавлены';
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+        ? 'Дом и $createdApartments '
+              '${pluralRu(createdApartments, 'квартира', 'квартиры', 'квартир')} '
+              'добавлены'
+        : (isHouse ? 'Дом добавлен' : 'Квартира добавлена');
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openRoute() async {
@@ -557,36 +563,8 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
     final house = widget.house;
     if (house == null) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Удалить дом/квартиру?'),
-        content: const Text('Запись будет удалена из участка.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Удалить', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    for (final photoPath in _photoPaths) {
-      try {
-        final file = File(photoPath);
-        if (file.existsSync()) {
-          await file.delete();
-        }
-      } catch (_) {
-        // Ignore.
-      }
-    }
+    final confirmed = await confirmDeleteHouse(context, house);
+    if (!confirmed || !mounted) return;
 
     await context.read<TerritoryHousesProvider>().deleteTerritoryHouse(
       house.id,
@@ -595,9 +573,8 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
 
     if (!mounted) return;
     Navigator.pop(context, true);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Дом/квартира удалены')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(houseDeletedMessage(house))));
   }
 
   @override
@@ -621,431 +598,495 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                 .getApartmentsForHouse(widget.house!.id)
                 .isEmpty);
 
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: !widget.isEditMode
-            ? 'Добавить дом/квартиру'
-            : _viewMode
-            ? 'Просмотр'
-            : 'Редактирование',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          if (canAddVisit)
-            IconButton(
-              tooltip: 'Добавить посещение',
-              icon: const Icon(Icons.person_add_alt_1),
-              onPressed: _addVisit,
-            ),
-          if (widget.isEditMode)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
-            ),
-          if (_viewMode) ...[
-            if (_hasFillableEmptyFields)
+    return UnsavedChangesGuard(
+      listenables: [
+        _labelController,
+        _notesController,
+        _rangeFromController,
+        _rangeToController,
+      ],
+      isDirty: () => _isDirty,
+      child: Scaffold(
+        appBar: CustomAppBar(
+          title: !widget.isEditMode
+              ? 'Добавить дом/квартиру'
+              : _viewMode
+              ? 'Просмотр'
+              : 'Правка',
+          leading: IconButton(
+            tooltip: 'Назад',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          actions: [
+            if (canAddVisit)
+              IconButton(
+                tooltip: 'Добавить посещение',
+                icon: const Icon(Icons.person_add_alt_1),
+                onPressed: _addVisit,
+              ),
+            if (_viewMode)
+              IconButton(
+                tooltip: 'Редактировать',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => setState(() => _viewMode = false),
+              )
+            else
               IconButton(
                 tooltip: 'Сохранить',
                 icon: const Icon(Icons.check),
                 onPressed: _save,
               ),
-            IconButton(
-              tooltip: 'Редактировать',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => setState(() => _viewMode = false),
-            ),
-          ] else
-            IconButton(icon: const Icon(Icons.check), onPressed: _save),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Участок ${widget.territoryFieldNumber}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _viewMode
-                          ? 'Просмотр карточки дома/квартиры'
-                          : 'Заполните данные дома или квартиры',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (widget.parentHouseId == null) ...[
-              DropdownButtonFormField<HouseUnitType>(
-                initialValue: _unitType,
-                decoration: InputDecoration(
-                  labelText: 'Тип',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                items: HouseUnitType.values
-                    .map(
-                      (value) => DropdownMenuItem(
-                        value: value,
-                        child: Text(value.displayName),
-                      ),
-                    )
-                    .toList(),
-                onChanged: _viewMode
-                    ? null
-                    : (value) {
-                        if (value == null) return;
-                        setState(() {
-                          _unitType = value;
-                        });
-                      },
-              ),
-              const SizedBox(height: 16),
-            ],
-            TextFormField(
-              controller: _labelController,
-              enabled: !_viewMode,
-              decoration: InputDecoration(
-                labelText: 'Метка (например, дом 12 или кв. 34)',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                prefixIcon: const Icon(Icons.home_outlined),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Введите метку дома/квартиры';
-                }
-                return null;
-              },
-            ),
-            if (_showRangeFields) ...[
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          ],
+        ),
+        body: ContentWidth(
+          child: _viewMode
+              ? _buildViewBody(sortedVisits)
+              : Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
                     children: [
                       Text(
-                        'КВАРТИРЫ В ДОМЕ (НЕОБЯЗАТЕЛЬНО)',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade600,
-                        ),
+                        'Участок ${widget.territoryFieldNumber}',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Если указать диапазон, квартиры будут созданы автоматически.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _rangeFromController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              decoration: InputDecoration(
-                                labelText: 'Кв. от',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              validator: _validateRangeField,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _rangeToController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              decoration: InputDecoration(
-                                labelText: 'Кв. до',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              validator: _validateRangeField,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            DropdownButtonFormField<HouseLanguage>(
-              initialValue: _language,
-              decoration: InputDecoration(
-                labelText: 'Язык',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              items: HouseLanguage.values
-                  .map(
-                    (value) => DropdownMenuItem(
-                      value: value,
-                      child: Text(value.displayName),
-                    ),
-                  )
-                  .toList(),
-              onChanged: _viewMode
-                  ? null
-                  : (value) {
-                      if (value == null) return;
-                      setState(() {
-                        _language = value;
-                      });
-                    },
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              value: _isHardRefusal,
-              onChanged: _viewMode
-                  ? null
-                  : (value) {
-                      setState(() {
-                        _isHardRefusal = value;
-                      });
-                    },
-              title: const Text('Ярый отказ'),
-            ),
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ГЕОМЕТКА',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildPreviewMap(),
-                    const SizedBox(height: 12),
-                    Text(coordinatesText),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (_canEditGeo)
-                          OutlinedButton.icon(
-                            onPressed: _openMapSelector,
-                            icon: const Icon(Icons.map_outlined),
-                            label: const Text('Выбрать на карте'),
-                          ),
-                        if (_canEditGeo)
-                          OutlinedButton.icon(
-                            onPressed: _isLoadingLocation
-                                ? null
-                                : _setCurrentLocation,
-                            icon: _isLoadingLocation
-                                ? const SizedBox(
-                                    height: 16,
-                                    width: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.my_location),
-                            label: const Text('Текущая геолокация'),
-                          ),
-                        if (_latitude != null && _longitude != null)
-                          OutlinedButton.icon(
-                            onPressed: _openRoute,
-                            icon: const Icon(Icons.directions_outlined),
-                            label: const Text('Маршрут'),
-                          ),
-                        if (!_viewMode &&
-                            _latitude != null &&
-                            _longitude != null)
-                          TextButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                _latitude = null;
-                                _longitude = null;
-                              });
-                            },
-                            icon: const Icon(Icons.clear),
-                            label: const Text('Очистить'),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ФОТО',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Фотографии хранятся только на вашем устройстве.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    if (_canEditPhotos) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _showImageSourceDialog,
-                        icon: const Icon(Icons.add_photo_alternate),
-                        label: const Text('Добавить фото'),
-                      ),
-                    ],
-                    if (_photoPaths.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: List.generate(_photoPaths.length, (index) {
-                          return Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.file(
-                                  File(_photoPaths[index]),
-                                  width: 100,
-                                  height: 100,
-                                  fit: BoxFit.cover,
+                      if (widget.parentHouseId == null) ...[
+                        DropdownButtonFormField<HouseUnitType>(
+                          isExpanded: true,
+                          initialValue: _unitType,
+                          decoration: InputDecoration(
+                            labelText: 'Тип',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          items: HouseUnitType.values
+                              .map(
+                                (value) => DropdownMenuItem(
+                                  value: value,
+                                  child: Text(value.displayName),
                                 ),
-                              ),
-                              if (!_viewMode)
-                                Positioned(
-                                  top: 4,
-                                  right: 4,
-                                  child: CircleAvatar(
-                                    radius: 12,
-                                    backgroundColor:
-                                        Colors.black.withValues(alpha: 0.6),
-                                    child: IconButton(
-                                      padding: EdgeInsets.zero,
-                                      iconSize: 16,
-                                      icon: const Icon(
-                                        Icons.close,
-                                        color: Colors.white,
-                                      ),
-                                      onPressed: () => _removePhoto(index),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          );
-                        }),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (sortedVisits.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ПОСЕЩЕНИЯ (${sortedVisits.length})',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ...sortedVisits.map(
-                        (v) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.person_outline),
-                          title: Text(
-                            v.personName.isEmpty
-                                ? '(без имени)'
-                                : v.personName,
-                          ),
-                          subtitle: Text(
-                            DateFormat('dd.MM.yyyy').format(v.date),
-                          ),
-                          trailing: const Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                          ),
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => VisitDetailScreen(visit: v),
-                              ),
-                            );
-                            if (!mounted) return;
-                            setState(() {});
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setState(() {
+                              _unitType = value;
+                            });
                           },
                         ),
+                        const SizedBox(height: 16),
+                      ],
+                      TextFormField(
+                        controller: _labelController,
+                        decoration: InputDecoration(
+                          labelText: 'Метка (например, дом 12 или кв. 34)',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          prefixIcon: const Icon(Icons.home_outlined),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Введите метку дома/квартиры';
+                          }
+                          return null;
+                        },
                       ),
+                      if (_showRangeFields) ...[
+                        const SizedBox(height: 16),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'КВАРТИРЫ В ДОМЕ (НЕОБЯЗАТЕЛЬНО)',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .mutedText,
+                                      ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Если указать диапазон, квартиры будут созданы автоматически.',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .mutedText,
+                                      ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _rangeFromController,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                        ],
+                                        decoration: InputDecoration(
+                                          labelText: 'Кв. от',
+                                          errorMaxLines: 4,
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        validator: _validateRangeField,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _rangeToController,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                        ],
+                                        decoration: InputDecoration(
+                                          labelText: 'Кв. до',
+                                          errorMaxLines: 4,
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        validator: _validateRangeField,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<HouseLanguage>(
+                        isExpanded: true,
+                        initialValue: _language,
+                        decoration: InputDecoration(
+                          labelText: 'Язык',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        items: HouseLanguage.values
+                            .map(
+                              (value) => DropdownMenuItem(
+                                value: value,
+                                child: Text(value.displayName),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _language = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        value: _isHardRefusal,
+                        onChanged: (value) {
+                          setState(() {
+                            _isHardRefusal = value;
+                          });
+                        },
+                        title: const Text('Ярый отказ'),
+                      ),
+                      const SizedBox(height: 8),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ГЕОМЕТКА',
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .mutedText,
+                                    ),
+                              ),
+                              const SizedBox(height: 12),
+                              _buildPreviewMap(),
+                              const SizedBox(height: 12),
+                              Text(coordinatesText),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: _openMapSelector,
+                                    icon: const Icon(Icons.map_outlined),
+                                    label: const Text('Выбрать на карте'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: _isLoadingLocation
+                                        ? null
+                                        : _setCurrentLocation,
+                                    icon: _isLoadingLocation
+                                        ? const SizedBox(
+                                            height: 16,
+                                            width: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(Icons.my_location),
+                                    label: const Text('Текущая геолокация'),
+                                  ),
+                                  if (_latitude != null && _longitude != null)
+                                    OutlinedButton.icon(
+                                      onPressed: _openRoute,
+                                      icon: const Icon(
+                                        Icons.directions_outlined,
+                                      ),
+                                      label: const Text('Маршрут'),
+                                    ),
+                                  if (_latitude != null && _longitude != null)
+                                    TextButton.icon(
+                                      onPressed: () {
+                                        setState(() {
+                                          _latitude = null;
+                                          _longitude = null;
+                                        });
+                                      },
+                                      icon: const Icon(Icons.clear),
+                                      label: const Text('Очистить'),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ФОТОГРАФИИ',
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .mutedText,
+                                    ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Фотографии хранятся только на вашем устройстве.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: _showImageSourceDialog,
+                                icon: const Icon(Icons.add_photo_alternate),
+                                label: const Text('Добавить фото'),
+                              ),
+                              if (_photoPaths.isNotEmpty) ...[
+                                const SizedBox(height: 16),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: List.generate(_photoPaths.length, (
+                                    index,
+                                  ) {
+                                    return PhotoThumbnail(
+                                      _photoPaths[index],
+                                      onRemove: () => _removePhoto(index),
+                                    );
+                                  }),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      ..._visitsSection(sortedVisits),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _notesController,
+                        decoration: InputDecoration(
+                          labelText: 'Примечание',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignLabelWithHint: true,
+                        ),
+                        maxLines: 5,
+                      ),
+                      if (widget.isEditMode) _buildDeleteButton(),
                     ],
                   ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _notesController,
-              enabled: _canEditNotes,
-              decoration: InputDecoration(
-                labelText: 'Примечание',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeleteButton() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: Theme.of(context).colorScheme.error,
+          minimumSize: const Size.fromHeight(44),
+        ),
+        onPressed: _delete,
+        icon: const Icon(Icons.delete_outline),
+        label: Text(
+          widget.house!.unitType == HouseUnitType.house
+              ? 'Удалить дом'
+              : 'Удалить квартиру',
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _visitsSection(List<Visit> sortedVisits) {
+    return [
+      if (sortedVisits.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ПОСЕЩЕНИЯ (${sortedVisits.length})',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.mutedText,
+                  ),
                 ),
-                alignLabelWithHint: true,
-              ),
-              maxLines: 5,
+                const SizedBox(height: 8),
+                ...sortedVisits.map(
+                  (v) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(
+                      v.personName.isEmpty ? '(без имени)' : v.personName,
+                    ),
+                    subtitle: Text(DateFormat('dd.MM.yyyy').format(v.date)),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => VisitDetailScreen(visit: v),
+                        ),
+                      );
+                      if (!mounted) return;
+                      setState(() {});
+                    },
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildViewRow(String label, String value) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.mutedText,
+              ),
+            ),
+            Text(value, style: theme.textTheme.bodyLarge),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildViewBody(List<Visit> sortedVisits) {
+    final notes = _notesController.text.trim();
+    final hasGeo = _latitude != null && _longitude != null;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _buildViewRow('Участок', widget.territoryFieldNumber),
+        _buildViewRow('Тип', _unitType.displayName),
+        _buildViewRow('Метка', _labelController.text),
+        _buildViewRow('Язык', _language.displayName),
+        if (_isHardRefusal) _buildViewRow('Статус', 'Ярый отказ'),
+        _buildViewRow('Примечание', notes.isEmpty ? '—' : notes),
+        _buildViewRow('Геометка', hasGeo ? 'На карте' : 'Не выбрана'),
+        if (hasGeo) ...[
+          _buildPreviewMap(),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _openRoute,
+              icon: const Icon(Icons.directions_outlined),
+              label: const Text('Маршрут'),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (_photoPaths.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < _photoPaths.length; i++)
+                PhotoThumbnail(
+                  _photoPaths[i],
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => PhotoViewerScreen(
+                        photoPaths: _photoPaths,
+                        initialIndex: i,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ..._visitsSection(sortedVisits),
+        _buildDeleteButton(),
+      ],
     );
   }
 }

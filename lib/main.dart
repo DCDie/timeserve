@@ -16,6 +16,7 @@ import 'providers/visit_records_provider.dart';
 import 'providers/visits_provider.dart';
 import 'screens/home/home_screen.dart';
 import 'services/storage_service.dart';
+import 'utils/status_colors.dart';
 import 'utils/widget_launcher.dart';
 
 /// Extracts the action name from a `homewidget://<action>` deep-link URI.
@@ -102,6 +103,36 @@ void main() async {
   );
 }
 
+ThemeData buildAppTheme(Brightness brightness) {
+  final colorScheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF2196F3),
+    brightness: brightness,
+  );
+  return ThemeData(
+    colorScheme: colorScheme,
+    useMaterial3: true,
+    appBarTheme: const AppBarTheme(centerTitle: false),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      // Без боковых отступов карточки стоят вровень с полями.
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      filled: true,
+      fillColor: colorScheme.fieldFill,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+  );
+}
+
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
@@ -144,33 +175,9 @@ class _MyAppState extends State<MyApp> {
     return MaterialApp(
       title: 'TimeServe',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2196F3),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        cardTheme: CardThemeData(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          filled: true,
-          fillColor: Colors.white,
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-      ),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
       home: const HomeScreen(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -193,15 +200,22 @@ class StorageInitializationErrorApp extends StatelessWidget {
     return MaterialApp(
       title: 'TimeServe',
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      home: Builder(builder: (context) => Scaffold(
         body: SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.error_outline, size: 56, color: Colors.red),
+                Icon(
+                  Icons.error_outline,
+                  size: 56,
+                  color: Theme.of(context).colorScheme.error,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   error.userTitle,
@@ -219,13 +233,15 @@ class StorageInitializationErrorApp extends StatelessWidget {
                   error.toString(),
                   style: Theme.of(
                     context,
-                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade700),
+                  ).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.mutedText,
+                  ),
                 ),
               ],
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

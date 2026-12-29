@@ -8,7 +8,9 @@ import '../../providers/settings_provider.dart';
 import '../../providers/stand_bookings_provider.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/hours_calendar.dart';
+import '../../utils/status_colors.dart';
 import '../../utils/time_formatter.dart';
+import '../../widgets/content_width.dart';
 import '../../models/hour_entry.dart';
 import 'add_hours_screen.dart';
 
@@ -42,7 +44,12 @@ class _HoursScreenState extends State<HoursScreen> {
                 Navigator.pop(dialogContext);
                 hoursProvider.resetTimer();
               },
-              child: const Text('Сбросить', style: TextStyle(color: Colors.red)),
+              child: Text(
+                'Сбросить',
+                style: TextStyle(
+                  color: Theme.of(dialogContext).colorScheme.error,
+                ),
+              ),
             ),
             TextButton(
               onPressed: () {
@@ -99,7 +106,10 @@ class _HoursScreenState extends State<HoursScreen> {
                 ).showSnackBar(const SnackBar(content: Text('Запись удалена')));
               }
             },
-            child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Удалить',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -110,7 +120,7 @@ class _HoursScreenState extends State<HoursScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: CustomAppBar(title: 'Главное'),
-      body: Consumer<HoursProvider>(
+      body: ContentWidth(child: Consumer<HoursProvider>(
         builder: (context, hoursProvider, child) {
           final currentHours = hoursProvider.currentMonthHours;
           final currentStudies = context
@@ -130,12 +140,12 @@ class _HoursScreenState extends State<HoursScreen> {
                     decoration: BoxDecoration(
                       color: hoursProvider.isTimerRunning
                           ? Theme.of(context).colorScheme.primaryContainer
-                          : Colors.grey.shade100,
+                          : Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: hoursProvider.isTimerRunning
                             ? Theme.of(context).colorScheme.primary
-                            : Colors.grey.shade300,
+                            : Theme.of(context).colorScheme.outlineVariant,
                         width: 2,
                       ),
                     ),
@@ -144,8 +154,11 @@ class _HoursScreenState extends State<HoursScreen> {
                         // Timer display
                         SizedBox(
                           width: double.infinity,
-                          child: Text(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
                             hoursProvider.formattedTimerTime,
+                            maxLines: 1,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
@@ -154,11 +167,12 @@ class _HoursScreenState extends State<HoursScreen> {
                                       ? Theme.of(
                                           context,
                                         ).colorScheme.onPrimaryContainer
-                                      : Colors.grey.shade700,
+                                      : Theme.of(context).colorScheme.mutedText,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
                                 ),
+                          ),
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -183,9 +197,11 @@ class _HoursScreenState extends State<HoursScreen> {
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: hoursProvider.isTimerRunning
-                                ? Colors.red
+                                ? Theme.of(context).colorScheme.error
                                 : Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white,
+                            foregroundColor: hoursProvider.isTimerRunning
+                                ? Theme.of(context).colorScheme.onError
+                                : Theme.of(context).colorScheme.onPrimary,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 32,
                               vertical: 16,
@@ -203,22 +219,25 @@ class _HoursScreenState extends State<HoursScreen> {
                 // Add hours button
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Material(
-                    color: Colors.transparent,
+                  child: Semantics(
+                    button: true,
                     child: InkWell(
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const AddHoursScreen(),
+                            builder: (context) => AddHoursScreen(
+                              initialDate: hoursProvider.selectedDay,
+                            ),
                           ),
                         );
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        height: 80,
+                        constraints: const BoxConstraints(minHeight: 80),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.fieldFill,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: Theme.of(context).colorScheme.primary,
@@ -245,12 +264,17 @@ class _HoursScreenState extends State<HoursScreen> {
                                 color: Theme.of(context).colorScheme.primary,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                'Добавить часы вручную',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: Text(
+                                  'Добавить часы вручную',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
@@ -273,18 +297,20 @@ class _HoursScreenState extends State<HoursScreen> {
                         'СТАТИСТИКА',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade600,
+                          color: Theme.of(context).colorScheme.mutedText,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.fieldFill,
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.grey.withValues(alpha: 0.1),
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.shadow.withValues(alpha: 0.05),
                               spreadRadius: 1,
                               blurRadius: 4,
                               offset: const Offset(0, 2),
@@ -301,15 +327,14 @@ class _HoursScreenState extends State<HoursScreen> {
                                   color: Theme.of(context).colorScheme.primary,
                                 ),
                                 const SizedBox(width: 12),
-                                Text(
-                                  goalHours != null
-                                      ? '${TimeFormatter.formatHoursToTime(currentHours)} / ${TimeFormatter.formatHoursToTime(goalHours.toDouble())}'
-                                      : TimeFormatter.formatHoursWithLabel(
-                                          currentHours,
-                                        ),
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
+                                Flexible(
+                                  child: Text(
+                                    'В отчёт: ${TimeFormatter.formatHoursToTime(currentHours)}'
+                                    '${goalHours != null ? ' из ${TimeFormatter.formatHoursToTime(goalHours)}' : ''}',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
                                 ),
                               ],
                             ),
@@ -321,11 +346,13 @@ class _HoursScreenState extends State<HoursScreen> {
                                   color: Theme.of(context).colorScheme.primary,
                                 ),
                                 const SizedBox(width: 12),
-                                Text(
-                                  'Изучения: $currentStudies',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
+                                Flexible(
+                                  child: Text(
+                                    'Изучения: $currentStudies',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
                                 ),
                               ],
                             ),
@@ -364,11 +391,13 @@ class _HoursScreenState extends State<HoursScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.fieldFill,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.grey.withValues(alpha: 0.1),
+                                color: Theme.of(
+                                context,
+                              ).colorScheme.shadow.withValues(alpha: 0.05),
                                 spreadRadius: 1,
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),
@@ -389,11 +418,13 @@ class _HoursScreenState extends State<HoursScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.fieldFill,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.grey.withValues(alpha: 0.1),
+                                color: Theme.of(
+                                context,
+                              ).colorScheme.shadow.withValues(alpha: 0.05),
                                 spreadRadius: 1,
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),
@@ -410,7 +441,11 @@ class _HoursScreenState extends State<HoursScreen> {
                               Text(
                                 bookingsProvider.error!,
                                 style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: Colors.red),
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 8),
@@ -442,13 +477,17 @@ class _HoursScreenState extends State<HoursScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'МОИ ЗАПИСИ НА СТЕНДЕ',
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.grey.shade600,
-                                    ),
+                              Expanded(
+                                child: Text(
+                                  'МОИ ЗАПИСИ НА СТЕНДЕ',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.mutedText,
+                                      ),
+                                ),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.refresh),
@@ -535,14 +574,18 @@ class _HoursScreenState extends State<HoursScreen> {
                                         size: 20,
                                       ),
                                     ),
-                                    title: Text(
-                                      '$dateStr в $timeStr',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                    title: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        '$dateStr в $timeStr',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
                                     ),
                                     subtitle: booking.partners.isNotEmpty
                                         ? Column(
@@ -597,7 +640,8 @@ class _HoursScreenState extends State<HoursScreen> {
                                                             const SizedBox(
                                                               width: 4,
                                                             ),
-                                                            Text(
+                                                            Flexible(
+                                                              child: Text(
                                                               partner.phone,
                                                               style: Theme.of(context)
                                                                   .textTheme
@@ -610,6 +654,7 @@ class _HoursScreenState extends State<HoursScreen> {
                                                                         TextDecoration
                                                                             .underline,
                                                                   ),
+                                                              ),
                                                             ),
                                                           ],
                                                         ),
@@ -622,13 +667,19 @@ class _HoursScreenState extends State<HoursScreen> {
                                           )
                                         : const Text('Ожидается партнер'),
                                     trailing: booking.isPast
-                                        ? const Icon(
+                                        ? Icon(
                                             Icons.check_circle,
-                                            color: Colors.grey,
+                                            semanticLabel: 'Прошла',
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.mutedText,
                                           )
-                                        : const Icon(
+                                        : Icon(
                                             Icons.access_time,
-                                            color: Colors.orange,
+                                            semanticLabel: 'Предстоит',
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.warningText,
                                           ),
                                   ),
                                 ),
@@ -643,7 +694,11 @@ class _HoursScreenState extends State<HoursScreen> {
                               child: Text(
                                 'И еще ${upcomingBookings.length - 5} записей',
                                 style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: Colors.grey.shade600),
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.mutedText,
+                                    ),
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -658,6 +713,7 @@ class _HoursScreenState extends State<HoursScreen> {
                 // Calendar
                 HoursCalendar(
                   hourEntries: hoursProvider.hourEntries,
+                  reportHours: currentHours,
                   initialMonth: hoursProvider.selectedMonth,
                   selectedDay: hoursProvider.selectedDay,
                   onMonthChanged: (month) {
@@ -697,7 +753,7 @@ class _HoursScreenState extends State<HoursScreen> {
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.grey.shade600,
+                                  color: Theme.of(context).colorScheme.mutedText,
                                 ),
                           ),
                           const SizedBox(height: 8),
@@ -705,11 +761,13 @@ class _HoursScreenState extends State<HoursScreen> {
                             Container(
                               padding: const EdgeInsets.all(24),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.fieldFill,
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.grey.withValues(alpha: 0.1),
+                                    color: Theme.of(
+                                context,
+                              ).colorScheme.shadow.withValues(alpha: 0.05),
                                     spreadRadius: 1,
                                     blurRadius: 4,
                                     offset: const Offset(0, 2),
@@ -720,7 +778,11 @@ class _HoursScreenState extends State<HoursScreen> {
                                 child: Text(
                                   'Нет записей',
                                   style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(color: Colors.grey.shade600),
+                                      ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.mutedText,
+                                    ),
                                 ),
                               ),
                             )
@@ -743,11 +805,14 @@ class _HoursScreenState extends State<HoursScreen> {
                                     horizontal: 16,
                                     vertical: 8,
                                   ),
-                                  title: Row(
+                                  title: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.center,
+                                        WrapCrossAlignment.center,
                                     children: [
-                                      Expanded(
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
                                         child: Text(
                                           DateFormat(
                                             'dd.MM.yyyy',
@@ -788,17 +853,16 @@ class _HoursScreenState extends State<HoursScreen> {
                                               ),
                                         ),
                                       ),
-                                      if (entry.creditHours > 0) ...[
-                                        const SizedBox(width: 6),
+                                      if (entry.creditHours > 0)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 10,
                                             vertical: 6,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: Colors.green.withValues(
-                                              alpha: 0.15,
-                                            ),
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.successBackground,
                                             borderRadius: BorderRadius.circular(
                                               8,
                                             ),
@@ -810,29 +874,27 @@ class _HoursScreenState extends State<HoursScreen> {
                                                 .bodySmall
                                                 ?.copyWith(
                                                   fontWeight: FontWeight.bold,
-                                                  color: Colors.green.shade700,
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.successText,
                                                 ),
                                           ),
                                         ),
-                                      ],
-                                      const SizedBox(width: 12),
-                                      IconButton(
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 36,
-                                          minHeight: 36,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          color: Colors.red,
-                                        ),
-                                        onPressed: () => _showDeleteDialog(
-                                          context,
-                                          entry,
-                                          hoursProvider,
-                                        ),
-                                      ),
                                     ],
+                                  ),
+                                  trailing: IconButton(
+                                    icon: Icon(
+                                      Icons.delete_outline,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
+                                    tooltip: 'Удалить запись',
+                                    onPressed: () => _showDeleteDialog(
+                                      context,
+                                      entry,
+                                      hoursProvider,
+                                    ),
                                   ),
                                   subtitle:
                                       entry.notes != null &&
@@ -863,7 +925,7 @@ class _HoursScreenState extends State<HoursScreen> {
             ),
           );
         },
-      ),
+      )),
     );
   }
 }

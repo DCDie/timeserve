@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../widgets/custom_app_bar.dart';
+import '../../utils/status_colors.dart';
 
 class HouseCoordinates {
   final double latitude;
@@ -68,10 +69,14 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
         _selectedPoint = point;
       });
       _mapController.move(point, 17);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось определить координаты: $e')),
+        const SnackBar(
+          content: Text(
+            'Не удалось определить координаты. Включите геолокацию и разрешите её в настройках.',
+          ),
+        ),
       );
     } finally {
       if (mounted) {
@@ -114,10 +119,17 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
       appBar: CustomAppBar(
         title: 'Выбрать геометку',
         leading: IconButton(
+          tooltip: 'Назад',
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.maybePop(context),
         ),
-        actions: [IconButton(onPressed: _save, icon: const Icon(Icons.check))],
+        actions: [
+          IconButton(
+            tooltip: 'Сохранить',
+            onPressed: _save,
+            icon: const Icon(Icons.check),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -159,6 +171,28 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
               ),
             ],
           ),
+          if (_selectedPoint == null)
+            Positioned(
+              left: 16,
+              right: 16,
+              top: 16,
+              child: IgnorePointer(
+                child: Center(
+                  child: Material(
+                    color: Theme.of(context).colorScheme.fieldFill,
+                    elevation: 2,
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Text('Нажмите на карту, чтобы поставить метку'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             right: 16,
             bottom: 96,

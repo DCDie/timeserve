@@ -13,6 +13,7 @@ import '../models/territory_house.dart';
 import '../models/user_settings.dart';
 import '../models/visit_record.dart';
 import '../models/territory_record.dart';
+import '../utils/photo_storage.dart';
 
 abstract class StorageInitializationException implements Exception {
   final String message;
@@ -196,11 +197,13 @@ class StorageService {
     if (_hiveDirectoryPathOverride != null) {
       _resolvedHiveDirectoryPath = _hiveDirectoryPathOverride;
       Hive.init(_hiveDirectoryPathOverride);
+      PhotoStorage.init(_hiveDirectoryPathOverride);
       return;
     }
     await Hive.initFlutter();
     final docsDir = await getApplicationDocumentsDirectory();
     _resolvedHiveDirectoryPath = docsDir.path;
+    PhotoStorage.init(docsDir.path);
   }
 
   void _registerAdapterIfNeeded<T>(TypeAdapter<T> adapter) {
@@ -627,6 +630,9 @@ class StorageService {
 
   Future<void> deleteVisit(String id) async {
     await _visitsBoxInstance?.delete(id);
+    for (final record in getVisitRecords(id)) {
+      await deleteVisitRecord(record.id);
+    }
   }
 
   int getCurrentMonthReturnVisits() {
@@ -771,11 +777,13 @@ class StorageService {
   }
 
   Future<void> deleteTerritory(String id) async {
-    final houseIds = getHousesForTerritory(
-      id,
-    ).map((house) => house.id).toList();
-    for (final houseId in houseIds) {
-      await _territoryHousesBoxInstance?.delete(houseId);
+    final houses = getHousesForTerritory(id);
+    final photos = [
+      ...?_territoriesBoxInstance?.get(id)?.photoPaths,
+      for (final house in houses) ...house.photoPaths,
+    ];
+    for (final house in houses) {
+      await _territoryHousesBoxInstance?.delete(house.id);
     }
 
     final territoryRecordIds = getTerritoryRecords(
@@ -786,6 +794,7 @@ class StorageService {
     }
 
     await _territoriesBoxInstance?.delete(id);
+    PhotoStorage.delete(photos);
   }
 
   // User Settings
@@ -1197,8 +1206,14 @@ class StorageService {
     await _territoryHousesBoxInstance?.put(house.id, house);
   }
 
+  /// Удаляет дом вместе с квартирами и их фото. Посещения остаются.
   Future<void> deleteTerritoryHouse(String id) async {
-    await _territoryHousesBoxInstance?.delete(id);
+    final house = _territoryHousesBoxInstance?.get(id);
+    final removed = [?house, ...getApartmentsForHouse(id)];
+    for (final item in removed) {
+      await _territoryHousesBoxInstance?.delete(item.id);
+    }
+    PhotoStorage.delete([for (final item in removed) ...item.photoPaths]);
   }
 
   // Territory Records

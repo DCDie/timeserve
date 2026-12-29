@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/visits_provider.dart';
 import '../../models/visit.dart';
+import '../../widgets/content_width.dart';
+import '../../widgets/unsaved_changes_guard.dart';
 import '../../widgets/custom_app_bar.dart';
 
 class EditVisitScreen extends StatefulWidget {
@@ -100,7 +102,10 @@ class _EditVisitScreenState extends State<EditVisitScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Удалить',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -109,7 +114,8 @@ class _EditVisitScreenState extends State<EditVisitScreen> {
     if (confirmed == true && mounted) {
       await context.read<VisitsProvider>().deleteVisit(widget.visit.id);
       if (mounted) {
-        Navigator.pop(context);
+        // true — сигнал карточке закрыться вслед за формой.
+        Navigator.pop(context, true);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Посещение удалено')));
@@ -119,113 +125,137 @@ class _EditVisitScreenState extends State<EditVisitScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'Редактировать посещение',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: _delete,
+    return UnsavedChangesGuard(
+      listenables: [_personNameController, _notesController],
+      isDirty: () =>
+          _personNameController.text != widget.visit.personName ||
+          _notesController.text != (widget.visit.notes ?? '') ||
+          _selectedDate != widget.visit.date ||
+          _isReturnVisit != widget.visit.isReturnVisit ||
+          _isStudy != (widget.visit.isStudy && !widget.visit.isReturnVisit),
+      child: Scaffold(
+        appBar: CustomAppBar(
+          title: 'Правка посещения',
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Назад',
+            onPressed: () => Navigator.maybePop(context),
           ),
-          IconButton(icon: const Icon(Icons.check), onPressed: _save),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // Date picker
-            InkWell(
-              onTap: () => _selectDate(context),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today),
-                    const SizedBox(width: 12),
-                    Text(
-                      DateFormat('dd.MM.yyyy').format(_selectedDate),
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ],
-                ),
-              ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+            tooltip: 'Удалить посещение',
+              onPressed: _delete,
             ),
-            const SizedBox(height: 16),
-
-            // Person name
-            TextFormField(
-              controller: _personNameController,
-              decoration: InputDecoration(
-                labelText: 'Имя человека',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                prefixIcon: const Icon(Icons.person),
-              ),
-              textInputAction: TextInputAction.next,
-              keyboardType: TextInputType.text,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Введите имя';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Return visit toggle
-            SwitchListTile(
-              title: const Text('Повторное посещение'),
-              value: _isReturnVisit,
-              onChanged: (value) {
-                setState(() {
-                  _isReturnVisit = value;
-                  if (value) {
-                    _isStudy = false;
-                  }
-                });
-              },
-            ),
-
-            // Study toggle
-            SwitchListTile(
-              title: const Text('Изучение'),
-              value: _isStudy,
-              onChanged: (value) {
-                setState(() {
-                  _isStudy = value;
-                  if (value) {
-                    _isReturnVisit = false;
-                  }
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Notes
-            TextFormField(
-              controller: _notesController,
-              decoration: InputDecoration(
-                labelText: 'Примечание',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              textInputAction: TextInputAction.newline,
-              keyboardType: TextInputType.multiline,
-              maxLines: 4,
-            ),
+            IconButton(
+            icon: const Icon(Icons.check),
+            tooltip: 'Сохранить',
+            onPressed: _save,
+          ),
           ],
+        ),
+        body: ContentWidth(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // Date picker
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: () => _selectDate(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              DateFormat('dd.MM.yyyy').format(_selectedDate),
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Person name
+                TextFormField(
+                  controller: _personNameController,
+                  decoration: InputDecoration(
+                    labelText: 'Имя человека',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    prefixIcon: const Icon(Icons.person),
+                  ),
+                  textInputAction: TextInputAction.next,
+                  keyboardType: TextInputType.text,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Введите имя';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Return visit toggle
+                SwitchListTile(
+                  title: const Text('Повторное посещение'),
+                  value: _isReturnVisit,
+                  onChanged: (value) {
+                    setState(() {
+                      _isReturnVisit = value;
+                      if (value) {
+                        _isStudy = false;
+                      }
+                    });
+                  },
+                ),
+
+                // Study toggle
+                SwitchListTile(
+                  title: const Text('Изучение'),
+                  value: _isStudy,
+                  onChanged: (value) {
+                    setState(() {
+                      _isStudy = value;
+                      if (value) {
+                        _isReturnVisit = false;
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Notes
+                TextFormField(
+                  controller: _notesController,
+                  decoration: InputDecoration(
+                    labelText: 'Примечание',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  textInputAction: TextInputAction.newline,
+                  keyboardType: TextInputType.multiline,
+                  maxLines: 4,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

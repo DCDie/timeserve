@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/stand_bookings_provider.dart';
 import '../../models/user_settings.dart';
+import '../../utils/status_colors.dart';
+import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -41,142 +43,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: CustomAppBar(
         title: 'Настройки',
       ),
-      body: Consumer<SettingsProvider>(
-        builder: (context, settingsProvider, child) {
-          final currentType = settingsProvider.settings.serviceType;
-          final goal = settingsProvider.monthlyHourGoal;
+      body: ContentWidth(
+        child: Consumer<SettingsProvider>(
+          builder: (context, settingsProvider, child) {
+            final currentType = settingsProvider.settings.serviceType;
+            final colors = Theme.of(context).colorScheme;
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                'ТИП СЛУЖЕНИЯ',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade600,
-                    ),
-              ),
-              const SizedBox(height: 16),
-              
-              // Возвещатель
-              _buildServiceTypeOption(
-                context,
-                ServiceType.publisher,
-                'Возвещатель',
-                'Без нормы',
-                currentType,
-                settingsProvider,
-              ),
-              
-              const Divider(),
-              
-              // Подсобный пионер
-              _buildServiceTypeOption(
-                context,
-                ServiceType.auxiliaryPioneer,
-                'Подсобный пионер',
-                '30 часов в месяц',
-                currentType,
-                settingsProvider,
-              ),
-              
-              const Divider(),
-              
-              // Общий пионер
-              _buildServiceTypeOption(
-                context,
-                ServiceType.regularPioneer,
-                'Общий пионер',
-                '50 часов в месяц',
-                currentType,
-                settingsProvider,
-              ),
-              
-              const Divider(),
-              
-              // Специальный пионер
-              _buildServiceTypeOption(
-                context,
-                ServiceType.specialPioneer,
-                'Специальный пионер',
-                '100 часов в месяц',
-                currentType,
-                settingsProvider,
-              ),
-              
-              const SizedBox(height: 24),
-              
-              // Current selection info
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Текущая настройка:',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      settingsProvider.serviceTypeName,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    if (goal != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Норма: $goal часов в месяц',
-                        style: Theme.of(context).textTheme.bodyMedium,
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  'ТИП СЛУЖЕНИЯ',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.mutedText,
                       ),
-                    ] else ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Норма: Без нормы',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ],
                 ),
-              ),
+                const SizedBox(height: 16),
+                
+                // Возвещатель
+                _buildServiceTypeOption(
+                  context,
+                  ServiceType.publisher,
+                  'Возвещатель',
+                  'Без нормы',
+                  currentType,
+                  settingsProvider,
+                ),
+                
+                const Divider(),
+                
+                // Подсобный пионер
+                _buildServiceTypeOption(
+                  context,
+                  ServiceType.auxiliaryPioneer,
+                  'Подсобный пионер',
+                  '30 часов в месяц',
+                  currentType,
+                  settingsProvider,
+                ),
+                
+                const Divider(),
+                
+                // Общий пионер
+                _buildServiceTypeOption(
+                  context,
+                  ServiceType.regularPioneer,
+                  'Общий пионер',
+                  '50 часов в месяц',
+                  currentType,
+                  settingsProvider,
+                ),
+                
+                const Divider(),
+                
+                // Специальный пионер
+                _buildServiceTypeOption(
+                  context,
+                  ServiceType.specialPioneer,
+                  'Специальный пионер',
+                  '100 часов в месяц',
+                  currentType,
+                  settingsProvider,
+                ),
+                
+                const SizedBox(height: 32),
+                
+                // Stand Account Section
+                Text(
+                  'АККАУНТ СТЕНДА',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.mutedText,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                
+                _buildStandAccountSection(context, settingsProvider),
 
-              const SizedBox(height: 32),
-              
-              // Stand Account Section
-              Text(
-                'АККАУНТ СТЕНДА',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade600,
+                const SizedBox(height: 32),
+                Center(
+                  child: Text(
+                    _versionLabel ?? '',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.mutedText,
                     ),
-              ),
-              const SizedBox(height: 16),
-              
-              _buildStandAccountSection(context, settingsProvider),
-
-              const SizedBox(height: 32),
-              Center(
-                child: Text(
-                  _versionLabel ?? '',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade600,
                   ),
                 ),
-              ),
-              Center(
-                child: TextButton(
-                  onPressed: () => _openPrivacyPolicy(context),
-                  child: const Text('Политика конфиденциальности'),
+                Center(
+                  child: TextButton(
+                    onPressed: () => _openPrivacyPolicy(context),
+                    child: const Text('Политика конфиденциальности'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-            ],
-          );
-        },
+                const SizedBox(height: 16),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -196,6 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildStandAccountSection(BuildContext context, SettingsProvider settingsProvider) {
     final settings = settingsProvider.settings;
+    final colors = Theme.of(context).colorScheme;
     final isLoggedIn = settings.standUsername != null && 
                        settings.standUsername!.isNotEmpty &&
                        settings.standPassword != null &&
@@ -205,23 +170,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.green.withValues(alpha: 0.1),
+          color: colors.successBackground,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: colors.successText.withValues(alpha: 0.3),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(Icons.check_circle, color: Colors.green, size: 20),
+                Icon(Icons.check_circle, color: colors.successText, size: 20),
                 const SizedBox(width: 8),
-                Text(
-                  'Выполнен вход',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green.shade700,
-                      ),
+                Expanded(
+                  child: Text(
+                    'Выполнен вход',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.successText,
+                        ),
+                  ),
                 ),
               ],
             ),
@@ -237,8 +206,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
               children: [
                 TextButton.icon(
                   onPressed: () {
@@ -248,16 +217,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: const Text('Изменить'),
                 ),
                 TextButton.icon(
-                  onPressed: () {
-                    settingsProvider.clearStandCredentials();
-                    final bookingsProvider = Provider.of<StandBookingsProvider>(context, listen: false);
-                    bookingsProvider.clearBookings();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Выход выполнен')),
-                    );
-                  },
-                  icon: const Icon(Icons.logout, color: Colors.red),
-                  label: const Text('Выйти', style: TextStyle(color: Colors.red)),
+                  onPressed: () => _confirmLogout(context, settingsProvider),
+                  icon: Icon(Icons.logout, color: colors.error),
+                  label: Text('Выйти', style: TextStyle(color: colors.error)),
                 ),
               ],
             ),
@@ -268,7 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.grey.shade100,
+          color: colors.fieldFill,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -292,6 +254,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _confirmLogout(
+    BuildContext context,
+    SettingsProvider settingsProvider,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Выйти из аккаунта стенда?'),
+        content: const Text('Чтобы видеть свои записи, нужно будет войти снова.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              'Выйти',
+              style: TextStyle(
+                color: Theme.of(dialogContext).colorScheme.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    settingsProvider.clearStandCredentials();
+    context.read<StandBookingsProvider>().clearBookings();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Выход выполнен')),
+    );
+  }
+
   void _showStandLoginDialog(
     BuildContext context,
     SettingsProvider settingsProvider,
@@ -306,110 +302,163 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final passwordController = TextEditingController(
       text: currentSettings.standPassword ?? '',
     );
+    final bookingsProvider = context.read<StandBookingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    String? websiteError;
+    String? usernameError;
+    String? passwordError;
+    String? loginError;
+    var busy = false;
 
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Вход в аккаунт стенда'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: websiteController,
-                decoration: const InputDecoration(
-                  labelText: 'Адрес сайта',
-                  hintText: 'https://e-stand.md',
-                  border: OutlineInputBorder(),
-                ),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          Future<void> save() async {
+            // Normalize URL - remove all spaces and ensure proper format
+            String websiteUrl = websiteController.text.trim().replaceAll(RegExp(r'\s+'), '');
+            final username = usernameController.text.trim();
+            final password = passwordController.text.trim();
+
+            var urlValid = true;
+            if (websiteUrl.isNotEmpty) {
+              // Remove trailing slash
+              if (websiteUrl.endsWith('/')) {
+                websiteUrl = websiteUrl.substring(0, websiteUrl.length - 1);
+              }
+              // Add https:// if no scheme
+              if (!websiteUrl.startsWith('http://') && !websiteUrl.startsWith('https://')) {
+                websiteUrl = 'https://$websiteUrl';
+              }
+              final uri = Uri.tryParse(websiteUrl);
+              urlValid = uri != null && uri.hasScheme && uri.hasAuthority;
+            } else {
+              websiteUrl = 'https://e-stand.md';
+            }
+
+            setDialogState(() {
+              websiteError = urlValid
+                  ? null
+                  : 'Неверный адрес. Пример: https://e-stand.md';
+              usernameError = username.isEmpty ? 'Введите имя пользователя' : null;
+              passwordError = password.isEmpty ? 'Введите пароль' : null;
+              loginError = null;
+              busy = urlValid && username.isNotEmpty && password.isNotEmpty;
+            });
+            if (!busy) return;
+            // Иначе на маленьком экране ошибка входа окажется под клавиатурой.
+            FocusManager.instance.primaryFocus?.unfocus();
+
+            final previous = settingsProvider.settings;
+            final oldUrl = previous.standWebsiteUrl;
+            final oldUsername = previous.standUsername;
+            final oldPassword = previous.standPassword;
+
+            await settingsProvider.updateStandCredentials(
+              websiteUrl: websiteUrl,
+              username: username,
+              password: password,
+            );
+            // Refresh bookings after saving credentials
+            await bookingsProvider.fetchBookings(settingsProvider);
+
+            final error = bookingsProvider.error;
+            if (error != null) {
+              // Неудачный вход не должен заменить прежний аккаунт.
+              if (oldUsername == null) {
+                settingsProvider.clearStandCredentials();
+              } else {
+                await settingsProvider.updateStandCredentials(
+                  websiteUrl: oldUrl,
+                  username: oldUsername,
+                  password: oldPassword,
+                );
+              }
+              bookingsProvider.clearBookings();
+            }
+            if (!dialogContext.mounted) return;
+            if (error != null) {
+              setDialogState(() {
+                busy = false;
+                loginError = error == 'Неверные учетные данные'
+                    ? 'Неверное имя пользователя или пароль'
+                    : 'Не удалось войти. Проверьте интернет и адрес сайта.';
+              });
+              return;
+            }
+            Navigator.pop(dialogContext);
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Данные сохранены')),
+            );
+          }
+
+          return AlertDialog(
+            title: const Text('Вход в аккаунт стенда'),
+            content: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: websiteController,
+                    decoration: InputDecoration(
+                      labelText: 'Адрес сайта',
+                      hintText: 'https://e-stand.md',
+                      errorText: websiteError,
+                      errorMaxLines: 3,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: usernameController,
+                    decoration: InputDecoration(
+                      labelText: 'Имя пользователя',
+                      errorText: usernameError,
+                      errorMaxLines: 3,
+                      border: const OutlineInputBorder(),
+                    ),
+                    autofocus: true,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: passwordController,
+                    decoration: InputDecoration(
+                      labelText: 'Пароль',
+                      errorText: passwordError,
+                      errorMaxLines: 3,
+                      border: const OutlineInputBorder(),
+                    ),
+                    obscureText: true,
+                  ),
+                  if (loginError != null) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        loginError!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: usernameController,
-                decoration: const InputDecoration(
-                  labelText: 'Имя пользователя',
-                  border: OutlineInputBorder(),
-                ),
-                autofocus: true,
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.pop(dialogContext),
+                child: const Text('Отмена'),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordController,
-                decoration: const InputDecoration(
-                  labelText: 'Пароль',
-                  border: OutlineInputBorder(),
-                ),
-                obscureText: true,
+              ElevatedButton(
+                onPressed: busy ? null : save,
+                child: Text(busy ? 'Проверка...' : 'Войти'),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Normalize URL - remove all spaces and ensure proper format
-              String websiteUrl = websiteController.text.trim().replaceAll(RegExp(r'\s+'), '');
-              final username = usernameController.text.trim();
-              final password = passwordController.text.trim();
-
-              if (username.isEmpty || password.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Заполните все поля')),
-                );
-                return;
-              }
-
-              // Validate URL format
-              if (websiteUrl.isNotEmpty) {
-                // Remove trailing slash
-                if (websiteUrl.endsWith('/')) {
-                  websiteUrl = websiteUrl.substring(0, websiteUrl.length - 1);
-                }
-                // Add https:// if no scheme
-                if (!websiteUrl.startsWith('http://') && !websiteUrl.startsWith('https://')) {
-                  websiteUrl = 'https://$websiteUrl';
-                }
-                // Validate URL
-                try {
-                  final uri = Uri.parse(websiteUrl);
-                  if (!uri.hasScheme || !uri.hasAuthority) {
-                    throw FormatException('Неверный формат URL');
-                  }
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Неверный формат адреса сайта: ${e.toString()}'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                  return;
-                }
-              } else {
-                websiteUrl = 'https://e-stand.md';
-              }
-
-              settingsProvider.updateStandCredentials(
-                websiteUrl: websiteUrl,
-                username: username,
-                password: password,
-              );
-
-              // Refresh bookings after saving credentials
-              final bookingsProvider = Provider.of<StandBookingsProvider>(context, listen: false);
-              bookingsProvider.fetchBookings(settingsProvider);
-
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Данные сохранены')),
-              );
-            },
-            child: const Text('Сохранить'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

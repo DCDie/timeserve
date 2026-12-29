@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/status_colors.dart';
+
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String message;
@@ -17,7 +19,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -25,14 +27,14 @@ class EmptyState extends StatelessWidget {
             Icon(
               icon,
               size: 80,
-              color: Colors.grey.shade400,
+              color: Theme.of(context).colorScheme.outlineVariant,
             ),
             const SizedBox(height: 24),
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Colors.grey.shade600,
+                    color: Theme.of(context).colorScheme.mutedText,
                   ),
             ),
             if (actionLabel != null && onAction != null) ...[

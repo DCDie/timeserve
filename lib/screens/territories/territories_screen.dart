@@ -12,6 +12,7 @@ import '../../models/territory_house.dart';
 import '../../providers/territories_provider.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/content_width.dart';
 import '../../widgets/empty_state.dart';
 import 'add_territory_screen.dart';
 import 'territory_detail_screen.dart';
@@ -176,11 +177,15 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
           content: Text('Экспорт участка ${territory.fieldNumber} подготовлен'),
         ),
       );
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Ошибка экспорта: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Не удалось экспортировать участок. Освободите место и повторите.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -219,6 +224,7 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
         title: 'Участки',
         actions: [
           IconButton(
+            tooltip: 'Экспорт участка',
             icon: _isExporting
                 ? const SizedBox(
                     height: 20,
@@ -228,83 +234,89 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
                 : const Icon(Icons.ios_share),
             onPressed: _isExporting ? null : _exportFromToolbar,
           ),
-          IconButton(icon: const Icon(Icons.add), onPressed: _openAddTerritory),
+          IconButton(
+            tooltip: 'Добавить участок',
+            icon: const Icon(Icons.add),
+            onPressed: _openAddTerritory,
+          ),
         ],
       ),
-      body: Consumer<TerritoriesProvider>(
-        builder: (context, territoriesProvider, child) {
-          if (territoriesProvider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: ContentWidth(
+        child: Consumer<TerritoriesProvider>(
+          builder: (context, territoriesProvider, child) {
+            if (territoriesProvider.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-          if (territoriesProvider.territories.isEmpty) {
-            return EmptyState(
-              icon: Icons.public,
-              message: 'Нет участков',
-              actionLabel: 'Добавить участок',
-              onAction: _openAddTerritory,
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: territoriesProvider.territories.length,
-            itemBuilder: (context, index) {
-              final territory = territoriesProvider.territories[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.1),
-                    child: Icon(
-                      Icons.public,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  title: Text(
-                    'Участок ${territory.fieldNumber}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle:
-                      territory.postalCode != null &&
-                          territory.postalCode!.isNotEmpty
-                      ? Text('Индекс: ${territory.postalCode}')
-                      : null,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Экспорт участка',
-                        icon: const Icon(Icons.ios_share),
-                        onPressed: _isExporting
-                            ? null
-                            : () => _exportTerritoryData(territory),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            TerritoryDetailScreen(territory: territory),
-                      ),
-                    );
-                  },
-                ),
+            if (territoriesProvider.territories.isEmpty) {
+              return EmptyState(
+                icon: Icons.public,
+                message: 'Нет участков',
+                actionLabel: 'Добавить участок',
+                onAction: _openAddTerritory,
               );
-            },
-          );
-        },
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: territoriesProvider.territories.length,
+              itemBuilder: (context, index) {
+                final territory = territoriesProvider.territories[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.1),
+                      child: Icon(
+                        Icons.public,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    title: Text(
+                      'Участок ${territory.fieldNumber}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle:
+                        territory.postalCode != null &&
+                            territory.postalCode!.isNotEmpty
+                        ? Text('Индекс: ${territory.postalCode}')
+                        : null,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Экспорт участка',
+                          icon: const Icon(Icons.ios_share),
+                          onPressed: _isExporting
+                              ? null
+                              : () => _exportTerritoryData(territory),
+                        ),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              TerritoryDetailScreen(territory: territory),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _openAddTerritory,
+        tooltip: 'Добавить участок',
         child: const Icon(Icons.add),
       ),
     );

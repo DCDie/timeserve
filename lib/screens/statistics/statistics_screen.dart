@@ -5,8 +5,9 @@ import '../../models/hour_entry.dart';
 import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
-import '../../widgets/stat_card.dart';
+import '../../utils/status_colors.dart';
 import '../../utils/time_formatter.dart';
 import '../home/home_screen.dart';
 import '../hours/add_hours_screen.dart';
@@ -56,12 +57,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       // Без явного leading: экран работает и как вкладка «Статистика»
       // (возвращаться некуда — стрелки нет), и как пушнутый маршрут из
       // «Ещё», где AppBar сам подставит кнопку «назад».
       appBar: const CustomAppBar(title: 'Статистика', showLogo: false),
-      body: Consumer3<HoursProvider, VisitsProvider, SettingsProvider>(
+      body: ContentWidth(
+        child: Consumer3<HoursProvider, VisitsProvider, SettingsProvider>(
         builder: (context, hoursProvider, visitsProvider, settingsProvider, child) {
           // Yearly statistics
           final currentYearHours = hoursProvider.currentYearHours;
@@ -89,22 +92,22 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           // month so a partially-completed month doesn't make the card
           // look behind when it isn't.
           String yearlyHoursDisplay;
-          Color? yearlyHoursColor;
+          String? yearlyHoursNote;
+          bool? yearlyOk;
           if (yearlyGoalHours == null) {
             yearlyHoursDisplay = TimeFormatter.formatHoursWithLabel(
               currentYearHours,
             );
-            yearlyHoursColor = null;
           } else {
             final remaining = yearlyGoalHours - currentYearHours;
             yearlyHoursDisplay =
                 '${TimeFormatter.formatHoursToTime(currentYearHours)} / ${TimeFormatter.formatHoursToTime(yearlyGoalHours.toDouble())}';
             if (remaining <= 0) {
-              yearlyHoursDisplay += ' (норма выполнена)';
-              yearlyHoursColor = Colors.green;
+              yearlyHoursNote = 'норма выполнена';
+              yearlyOk = true;
             } else {
-              yearlyHoursDisplay +=
-                  ' (осталось ${TimeFormatter.formatHoursToTime(remaining.toDouble())})';
+              yearlyHoursNote =
+                  'осталось ${TimeFormatter.formatHoursToTime(remaining.toDouble())}';
               final now = DateTime.now();
               final firstOfCurrentMonth = DateTime(now.year, now.month, 1);
               final totalDays = serviceYearPeriod.end
@@ -125,31 +128,32 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               final expectedThroughPriorMonths = totalDays > 0
                   ? yearlyGoalHours * (daysThroughPriorMonths / totalDays)
                   : 0;
-              final onPace =
-                  hoursThroughPriorMonths >= expectedThroughPriorMonths;
-              yearlyHoursColor = onPace ? Colors.green : Colors.orange;
+              yearlyOk = hoursThroughPriorMonths >= expectedThroughPriorMonths;
             }
           }
 
           // Monthly hours display
           String hoursDisplay;
-          Color? hoursColor;
+          String? hoursNote;
+          bool? monthOk;
           if (goalHours == null) {
             hoursDisplay = TimeFormatter.formatHoursWithLabel(currentHours);
-            hoursColor = null;
           } else {
             final remaining = goalHours - currentHours;
             hoursDisplay =
                 '${TimeFormatter.formatHoursToTime(currentHours)} / ${TimeFormatter.formatHoursToTime(goalHours.toDouble())}';
-            if (remaining > 0) {
-              hoursDisplay +=
-                  ' (осталось ${TimeFormatter.formatHoursToTime(remaining.toDouble())})';
-              hoursColor = Colors.orange;
-            } else {
-              hoursDisplay += ' (норма выполнена)';
-              hoursColor = Colors.green;
-            }
+            monthOk = remaining <= 0;
+            hoursNote = monthOk
+                ? 'норма выполнена'
+                : 'осталось ${TimeFormatter.formatHoursToTime(remaining.toDouble())}';
           }
+
+          Color? statusText(bool? ok) => ok == null
+              ? null
+              : (ok ? colors.successText : colors.warningText);
+          Color? statusBackground(bool? ok) => ok == null
+              ? null
+              : (ok ? colors.successBackground : colors.warningBackground);
 
           return ListView(
             controller: _scrollController,
@@ -160,7 +164,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 'ЗА ГОД',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade600,
+                  color: colors.mutedText,
                 ),
               ),
               const SizedBox(height: 4),
@@ -168,28 +172,27 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 serviceYearLabel,
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                ).textTheme.bodySmall?.copyWith(color: colors.mutedText),
               ),
               const SizedBox(height: 16),
 
               // Yearly Hours (capped total)
-              StatCard(
+              _StatRow(
                 icon: Icons.access_time,
-                label: 'Часы',
+                label: 'Часы в отчёт',
                 value: yearlyHoursDisplay,
-                iconColor:
-                    yearlyHoursColor ?? Theme.of(context).colorScheme.primary,
-                backgroundColor: yearlyHoursColor?.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+                note: yearlyHoursNote,
+                accent: statusText(yearlyOk),
+                backgroundColor: statusBackground(yearlyOk),
               ),
               const Divider(),
 
               // Yearly raw regular hours (sum of HourEntry.hours, no cap,
               // no DHD). Lets the user see how much of the capped total
               // above is their own real working time.
-              StatCard(
+              _StatRow(
                 icon: Icons.timelapse_outlined,
-                label: 'Часы в служении',
+                label: 'Часы без ДХД',
                 value: TimeFormatter.formatHoursToTime(
                   hoursProvider.currentServiceYearRegularHours,
                 ),
@@ -198,88 +201,79 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               const SizedBox(height: 32),
 
               // Current month section
+              Text(
+                'МЕСЯЦ',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colors.mutedText,
+                ),
+              ),
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      'МЕСЯЦ',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
                   IconButton(
                     onPressed: () => _changeMonth(-1),
+                    tooltip: 'Предыдущий месяц',
                     icon: const Icon(Icons.chevron_left),
                   ),
-                  SizedBox(
-                    width: 130,
+                  Expanded(
                     child: Text(
                       monthLabel,
                       textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade600,
+                        color: colors.mutedText,
                       ),
                     ),
                   ),
                   IconButton(
                     onPressed: () => _changeMonth(1),
+                    tooltip: 'Следующий месяц',
                     icon: const Icon(Icons.chevron_right),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                'Карандаш — правка прямо здесь. «Часы» и «ДХД» считаются из дневных записей: нажмите на них, чтобы открыть месяц на «Главном».',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const SizedBox(height: 12),
 
               // Monthly Hours (capped total) — read-only; tap to open
               // Главное and edit per-day entries for this month.
-              _EditableStatCard(
+              _StatRow(
                 icon: Icons.access_time,
-                label: 'Часы',
+                label: 'Часы в отчёт',
                 value: hoursDisplay,
-                iconColor: hoursColor ?? Theme.of(context).colorScheme.primary,
-                backgroundColor: hoursColor?.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                showEditIcon: false,
-                onEdit: () => _openMonthOnHome(hoursProvider, selectedMonth),
+                note: hoursNote,
+                accent: statusText(monthOk),
+                backgroundColor: statusBackground(monthOk),
+                trailing: Icons.chevron_right,
+                onTap: () => _openMonthOnHome(hoursProvider, selectedMonth),
               ),
               const Divider(),
 
               // Monthly Studies — month-level value, edit inline.
-              _EditableStatCard(
+              _StatRow(
                 icon: Icons.school_outlined,
                 label: 'Изучения',
                 value: '$studies',
-                onEdit: () => _editStudies(visitsProvider, selectedMonth),
+                trailing: Icons.edit_outlined,
+                onTap: () => _editStudies(visitsProvider, selectedMonth),
               ),
               const Divider(),
 
               // DHD total — read-only display of summed creditHours; tap to
               // open Главное and edit per-day entries.
-              _EditableStatCard(
+              _StatRow(
                 icon: Icons.workspace_premium_outlined,
                 label: 'Кредит часов (ДХД)',
                 value: TimeFormatter.formatHoursToTime(hourCredit),
-                showEditIcon: false,
-                onEdit: () => _openMonthOnHome(hoursProvider, selectedMonth),
+                trailing: Icons.chevron_right,
+                onTap: () => _openMonthOnHome(hoursProvider, selectedMonth),
               ),
               const Divider(),
 
-              // Часы в служении — сумма HourEntry.hours без ДХД и без
-              // 55-часового потолка, сразу под кредитом для сравнения.
-              StatCard(
+              // Сумма HourEntry.hours без ДХД и без 55-часового потолка,
+              // сразу под кредитом для сравнения.
+              _StatRow(
                 icon: Icons.timelapse_outlined,
-                label: 'Часы в служении',
+                label: 'Часы без ДХД',
                 value: TimeFormatter.formatHoursToTime(
                   hoursProvider.getRegularEntryHoursForMonth(
                     selectedMonth.year,
@@ -297,7 +291,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 'ЗАПИСИ ЗА МЕСЯЦ',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade600,
+                  color: colors.mutedText,
                 ),
               ),
               const SizedBox(height: 8),
@@ -310,7 +304,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   child: Text(
                     'За этот месяц записей нет',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey.shade600,
+                      color: colors.mutedText,
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -325,7 +319,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               const Divider(),
               const SizedBox(height: 8),
 
-              InkWell(
+              Semantics(
+                button: true,
+                child: InkWell(
                 onTap: () => _editNote(visitsProvider, selectedMonth),
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
@@ -376,10 +372,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     ],
                   ),
                 ),
+                ),
               ),
             ],
           );
         },
+        ),
       ),
     );
   }
@@ -508,35 +506,48 @@ class _MonthEntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final dayLabel = DateFormat('d MMMM, EEE', 'ru').format(entry.date);
 
-    return InkWell(
+    return Semantics(
+      button: true,
+      child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
+        child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
             Text(
               dayLabel,
               style: theme.textTheme.bodyMedium,
             ),
-            const Spacer(),
-            if (entry.hours > 0)
-              _Pill(
-                text: TimeFormatter.formatHoursToTime(entry.hours),
-                background: theme.colorScheme.primaryContainer,
-                foreground: theme.colorScheme.onPrimaryContainer,
-              ),
-            if (entry.creditHours > 0) ...[
-              if (entry.hours > 0) const SizedBox(width: 6),
-              _Pill(
-                text:
-                    'ДХД ${TimeFormatter.formatHoursToTime(entry.creditHours)}',
-                background: Colors.green.withValues(alpha: 0.15),
-                foreground: Colors.green.shade700,
-              ),
-            ],
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (entry.hours > 0)
+                  _Pill(
+                    text: TimeFormatter.formatHoursToTime(entry.hours),
+                    background: theme.colorScheme.primaryContainer,
+                    foreground: theme.colorScheme.onPrimaryContainer,
+                  ),
+                if (entry.creditHours > 0)
+                  _Pill(
+                    text:
+                        'ДХД ${TimeFormatter.formatHoursToTime(entry.creditHours)}',
+                    background: theme.colorScheme.successBackground,
+                    foreground: theme.colorScheme.successText,
+                  ),
+              ],
+            ),
           ],
         ),
+        ),
+      ),
       ),
     );
   }
@@ -572,55 +583,92 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _EditableStatCard extends StatelessWidget {
+/// Строка статистики: подпись и значение переносятся при крупном шрифте,
+/// [note] — отдельной мелкой строкой.
+class _StatRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final Color? iconColor;
+  final String? note;
+  final Color? accent;
   final Color? backgroundColor;
-  final BorderRadius? borderRadius;
-  final VoidCallback onEdit;
+  final IconData? trailing;
+  final VoidCallback? onTap;
 
-  /// Карточка остаётся нажимаемой, но без значка: он нужен только там,
-  /// где правка происходит прямо здесь, — на «Изучениях».
-  final bool showEditIcon;
-
-  const _EditableStatCard({
+  const _StatRow({
     required this.icon,
     required this.label,
     required this.value,
-    required this.onEdit,
-    this.iconColor,
+    this.note,
+    this.accent,
     this.backgroundColor,
-    this.borderRadius,
-    this.showEditIcon = true,
+    this.trailing,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    return InkWell(
-      onTap: onEdit,
-      borderRadius: borderRadius ?? BorderRadius.circular(8),
-      child: StatCard(
-        icon: icon,
-        label: label,
-        value: value,
-        iconColor: iconColor,
-        backgroundColor: backgroundColor,
-        borderRadius: borderRadius,
-        // Значок редактирования занимает собственное место в строке —
-        // накладываясь через Stack, он закрывал значение карточки.
-        trailing: showEditIcon
-            ? Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final textColor = backgroundColor == null ? null : accent;
+    final row = Ink(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: accent ?? primary),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: textColor,
+                      ),
+                    ),
+                    Text(
+                      value,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                    ),
+                  ],
                 ),
-                child: Icon(Icons.edit_outlined, size: 16, color: primaryColor),
-              )
-            : null,
+                if (note != null)
+                  Text(
+                    note!,
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: textColor,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            Icon(trailing, size: 20, color: textColor ?? primary),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: row,
       ),
     );
   }

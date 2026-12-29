@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../models/visit_record.dart';
 import '../../providers/visit_records_provider.dart';
+import '../../widgets/content_width.dart';
+import '../../widgets/unsaved_changes_guard.dart';
 import '../../widgets/custom_app_bar.dart';
 
 class EditVisitRecordScreen extends StatefulWidget {
@@ -69,55 +71,77 @@ class _EditVisitRecordScreenState extends State<EditVisitRecordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'Редактировать запись',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [IconButton(icon: const Icon(Icons.check), onPressed: _save)],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            InkWell(
-              onTap: () => _selectDate(context),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today),
-                    const SizedBox(width: 12),
-                    Text(
-                      DateFormat('dd.MM.yyyy').format(_selectedDate),
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _notesController,
-              decoration: InputDecoration(
-                labelText: 'Примечание',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                hintText: 'Опишите, что произошло во время посещения',
-              ),
-              textInputAction: TextInputAction.newline,
-              keyboardType: TextInputType.multiline,
-              maxLines: 6,
+    return UnsavedChangesGuard(
+      listenables: [_notesController],
+      isDirty: () =>
+          _notesController.text != (widget.record.notes ?? '') ||
+          _selectedDate != widget.record.date,
+      child: Scaffold(
+        appBar: CustomAppBar(
+          title: 'Правка записи',
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Назад',
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.check),
+              tooltip: 'Сохранить',
+              onPressed: _save,
             ),
           ],
+        ),
+        body: ContentWidth(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: () => _selectDate(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              DateFormat('dd.MM.yyyy').format(_selectedDate),
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _notesController,
+                  decoration: InputDecoration(
+                    labelText: 'Примечание',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    hintText: 'Опишите, что произошло во время посещения',
+                  ),
+                  textInputAction: TextInputAction.newline,
+                  keyboardType: TextInputType.multiline,
+                  maxLines: 6,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

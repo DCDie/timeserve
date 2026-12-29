@@ -4,11 +4,18 @@ import 'package:intl/intl.dart';
 import '../../providers/hours_provider.dart';
 import '../../models/hour_entry.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../utils/status_colors.dart';
 import '../../utils/time_formatter.dart';
+import '../../widgets/content_width.dart';
+import '../../widgets/long_day_dialog.dart';
+import '../../widgets/unsaved_changes_guard.dart';
 import '../home/home_screen.dart';
 
 class AddHoursScreen extends StatefulWidget {
   final double? initialHours;
+
+  /// День новой записи; по умолчанию сегодня.
+  final DateTime? initialDate;
   final bool navigateToVisitsAfterSave;
   final bool stopTimerOnSave;
 
@@ -20,6 +27,7 @@ class AddHoursScreen extends StatefulWidget {
   const AddHoursScreen({
     super.key,
     this.initialHours,
+    this.initialDate,
     this.navigateToVisitsAfterSave = false,
     this.stopTimerOnSave = false,
     this.entryToEdit,
@@ -34,6 +42,9 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
   late final TextEditingController _hoursController;
   late final TextEditingController _creditHoursController;
   late DateTime _selectedDate;
+  late final DateTime _openedDate;
+  late final String _openedHours;
+  late final String _openedCredit;
 
   bool get _isEditMode => widget.entryToEdit != null;
 
@@ -51,7 +62,10 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
             entry.creditHours > 0 ? TimeFormatter.formatHoursToTime(entry.creditHours) : '',
       );
     } else {
-      _selectedDate = DateTime.now();
+      // Календарь позволяет выбрать будущий день, а выбор даты — нет.
+      final now = DateTime.now();
+      final date = widget.initialDate ?? now;
+      _selectedDate = date.isAfter(now) || date.year < 2020 ? now : date;
       _hoursController = TextEditingController(
         text: widget.initialHours != null
             ? TimeFormatter.formatHoursToTime(widget.initialHours!)
@@ -59,7 +73,15 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
       );
       _creditHoursController = TextEditingController();
     }
+    _openedDate = _selectedDate;
+    _openedHours = _hoursController.text;
+    _openedCredit = _creditHoursController.text;
   }
+
+  bool _isDirty() =>
+      _selectedDate != _openedDate ||
+      _hoursController.text != _openedHours ||
+      _creditHoursController.text != _openedCredit;
 
   @override
   void dispose() {
@@ -128,6 +150,10 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
         return;
       }
 
+      if (!await confirmLongDay(context, hours, creditHours) || !mounted) {
+        return;
+      }
+
       final provider = context.read<HoursProvider>();
       final existing = widget.entryToEdit;
       if (existing != null) {
@@ -149,8 +175,9 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
       }
 
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               _isEditMode ? 'Запись обновлена' : 'Часы успешно добавлены',
@@ -167,10 +194,15 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
         }
       }
     } catch (e) {
+      debugPrint('Error saving hour entry: $e');
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Ошибка при сохранении: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Не удалось сохранить. Проверьте свободное место и повторите.',
+            ),
+          ),
+        );
       }
     }
   }
@@ -197,7 +229,10 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Удалить',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -213,49 +248,64 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final colorScheme = Theme.of(context).colorScheme;
+    final page = Scaffold(
       appBar: CustomAppBar(
-        title: _isEditMode ? 'Редактировать запись' : 'Добавить часы',
+        title: _isEditMode ? 'Правка записи' : 'Добавить часы',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+          tooltip: 'Назад',
+          onPressed: () => Navigator.maybePop(context),
         ),
         actions: [
           if (_isEditMode)
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Удалить запись',
               onPressed: _confirmDelete,
             ),
-          IconButton(icon: const Icon(Icons.check), onPressed: _save),
+          IconButton(
+            icon: const Icon(Icons.check),
+            tooltip: 'Сохранить',
+            onPressed: _save,
+          ),
         ],
       ),
-      body: Form(
+      body: ContentWidth(child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             // Date picker
-            Material(
-              color: Colors.transparent,
+            Semantics(
+              button: true,
               child: InkWell(
                 onTap: () => _selectDate(context),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
+                    border: Border.all(color: colorScheme.outlineVariant),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
                       const Icon(Icons.calendar_today),
                       const SizedBox(width: 12),
-                      Text(
-                        DateFormat('dd.MM.yyyy').format(_selectedDate),
-                        style: Theme.of(context).textTheme.bodyLarge,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            DateFormat('dd.MM.yyyy').format(_selectedDate),
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ),
                       ),
-                      const Spacer(),
-                      Icon(Icons.arrow_drop_down, color: Colors.grey.shade600),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        color: colorScheme.mutedText,
+                      ),
                     ],
                   ),
                 ),
@@ -273,10 +323,10 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 prefixIcon: const Icon(Icons.access_time),
-                helperText:
-                    'Формат: часы:минуты (например, 1:15) или десятичное число (1.25)',
+                helperText: 'Часы:минуты (1:15) или 1.25',
+                helperMaxLines: 2,
               ),
-              keyboardType: TextInputType.text,
+              keyboardType: TextInputType.datetime,
               textInputAction: TextInputAction.next,
               validator: (value) {
                 if (value == null || value.trim().isEmpty) return null;
@@ -299,9 +349,10 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 prefixIcon: const Icon(Icons.school_outlined),
-                helperText: 'Формат: часы:минуты (1:30) или десятичное (1.5)',
+                helperText: 'Часы:минуты (1:30) или 1.5',
+                helperMaxLines: 2,
               ),
-              keyboardType: TextInputType.text,
+              keyboardType: TextInputType.datetime,
               textInputAction: TextInputAction.done,
               validator: (value) {
                 if (value == null || value.trim().isEmpty) return null;
@@ -314,7 +365,16 @@ class _AddHoursScreenState extends State<AddHoursScreen> {
             ),
           ],
         ),
-      ),
+      )),
+    );
+    return UnsavedChangesGuard(
+      listenables: [_hoursController, _creditHoursController],
+      isDirty: _isDirty,
+      // Время таймера при выходе не теряется: он продолжает идти.
+      message: widget.stopTimerOnSave
+          ? 'Изменения пропадут. Таймер продолжит идти.'
+          : 'Введённые данные пропадут.',
+      child: page,
     );
   }
 }
