@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Flat blue card style — fallback for API < 31. Light theme. -->
+    <color name="quick_add_widget_background">#E3EEF9</color>
+    <color name="quick_add_widget_foreground">#0D3B66</color>
+    <color name="quick_add_widget_accent">#1976D2</color>
+    <color name="quick_add_widget_sub_tile_background">#CFE0F4</color>
+</resources>

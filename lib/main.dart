@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:home_widget/home_widget.dart';
+import 'package:provider/provider.dart';
+
+import 'providers/examinations_provider.dart';
+import 'providers/hours_provider.dart';
+import 'providers/settings_provider.dart';
+import 'providers/stand_bookings_provider.dart';
+import 'providers/territories_provider.dart';
+import 'providers/territory_houses_provider.dart';
+import 'providers/territory_records_provider.dart';
+import 'providers/visit_records_provider.dart';
+import 'providers/visits_provider.dart';
+import 'screens/home/home_screen.dart';
+import 'services/storage_service.dart';
+import 'utils/widget_launcher.dart';
+
+/// Extracts the action name from a `homewidget://<action>` deep-link URI.
+/// Dart's [Uri] parser is RFC-compliant — it usually puts the segment after
+/// `://` in [Uri.host], but on some Android versions or with certain
+/// characters the segment ends up in [Uri.path] or the URI is not parsed
+/// at all. Try every reasonable place before giving up.
+String? _extractWidgetAction(Uri? uri) {
+  if (uri == null) return null;
+  if (uri.host.isNotEmpty) return uri.host;
+  final pathAction = uri.path.replaceAll('/', '').trim();
+  if (pathAction.isNotEmpty) return pathAction;
+  final raw = uri.toString();
+  const prefix = 'homewidget://';
+  if (raw.startsWith(prefix)) {
+    return raw.substring(prefix.length).replaceAll('/', '').trim();
+  }
+  return null;
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final storageService = StorageService();
+  StorageInitializationException? startupStorageError;
+  try {
+    await storageService.init();
+  } on StorageInitializationException catch (e) {
+    startupStorageError = e;
+  } catch (e, stackTrace) {
+    startupStorageError = StorageUnknownInitializationException(
+      message: 'Unexpected startup storage error',
+      cause: e,
+      originalStackTrace: stackTrace,
+    );
+  }
+
+  // Capture a home-screen widget launch synchronously before runApp so
+  // HomeScreen sees the pending action on its first frame.
+  try {
+    final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+    final action = _extractWidgetAction(initialUri);
+    if (action != null && action.isNotEmpty) {
+      WidgetLauncher.setAction(action);
+    }
+  } catch (_) {
+    // home_widget is Android-only; ignore on unsupported platforms.
+  }
+
+  runApp(
+    startupStorageError == null
+        ? MultiProvider(
+            providers: [
+              Provider.value(value: storageService),
+              ChangeNotifierProvider(
+                create: (_) => HoursProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => VisitsProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => ExaminationsProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => TerritoriesProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => SettingsProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => VisitRecordsProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => TerritoryRecordsProvider(storageService),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => TerritoryHousesProvider(storageService),
+              ),
+              ChangeNotifierProvider(create: (_) => StandBookingsProvider()),
+            ],
+            child: const MyApp(),
+          )
+        : StorageInitializationErrorApp(error: startupStorageError),
+  );
+}
+
+class MyApp extends StatefulWidget {
+  const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  StreamSubscription<Uri?>? _widgetClickSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Listen for widget taps that arrive while the app is already running
+    // (warm starts). Cold-start handling was done synchronously in main()
+    // before runApp.
+    try {
+      _widgetClickSubscription = HomeWidget.widgetClicked.listen(
+        _handleWidgetLaunch,
+      );
+    } catch (_) {
+      // home_widget is Android-only; ignore on unsupported platforms.
+    }
+  }
+
+  void _handleWidgetLaunch(Uri? uri) {
+    final action = _extractWidgetAction(uri);
+    if (action == null || action.isEmpty) return;
+    WidgetLauncher.setAction(action);
+  }
+
+  @override
+  void dispose() {
+    _widgetClickSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'TimeServe',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF2196F3),
+          brightness: Brightness.light,
+        ),
+        useMaterial3: true,
+        cardTheme: CardThemeData(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ),
+      home: const HomeScreen(),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
+      locale: const Locale('ru', 'RU'),
+    );
+  }
+}
+
+class StorageInitializationErrorApp extends StatelessWidget {
+  final StorageInitializationException error;
+
+  const StorageInitializationErrorApp({super.key, required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'TimeServe',
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline, size: 56, color: Colors.red),
+                const SizedBox(height: 16),
+                Text(
+                  error.userTitle,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  error.userMessage,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 24),
+                SelectableText(
+                  error.toString(),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade700),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

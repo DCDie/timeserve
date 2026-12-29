@@ -1,0 +1,284 @@
+import 'dart:io';
+
+import 'package:e_stand_assistant/models/user_settings.dart';
+import 'package:e_stand_assistant/models/visit.dart';
+import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:hive/src/hive_impl.dart';
+
+class _OldVisit {
+  final DateTime date;
+  final String personName;
+  final String? notes;
+  final bool isReturnVisit;
+  final bool isStudy;
+  final String id;
+
+  const _OldVisit({
+    required this.date,
+    required this.personName,
+    this.notes,
+    required this.isReturnVisit,
+    required this.isStudy,
+    required this.id,
+  });
+}
+
+class _OldVisitAdapter extends TypeAdapter<_OldVisit> {
+  @override
+  final int typeId = 7;
+
+  @override
+  _OldVisit read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{
+      for (var i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
+    };
+    return _OldVisit(
+      date: fields[0] as DateTime,
+      personName: fields[1] as String,
+      notes: fields[2] as String?,
+      isReturnVisit: fields[3] as bool,
+      isStudy: fields[4] as bool,
+      id: fields[5] as String,
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, _OldVisit obj) {
+    writer
+      ..writeByte(6)
+      ..writeByte(0)
+      ..write(obj.date)
+      ..writeByte(1)
+      ..write(obj.personName)
+      ..writeByte(2)
+      ..write(obj.notes)
+      ..writeByte(3)
+      ..write(obj.isReturnVisit)
+      ..writeByte(4)
+      ..write(obj.isStudy)
+      ..writeByte(5)
+      ..write(obj.id);
+  }
+}
+
+enum _OldServiceType {
+  publisher,
+  auxiliaryPioneer,
+  regularPioneer,
+  specialPioneer,
+}
+
+class _OldServiceTypeAdapter extends TypeAdapter<_OldServiceType> {
+  @override
+  final int typeId = 4;
+
+  @override
+  _OldServiceType read(BinaryReader reader) {
+    switch (reader.readByte()) {
+      case 0:
+        return _OldServiceType.publisher;
+      case 1:
+        return _OldServiceType.auxiliaryPioneer;
+      case 2:
+        return _OldServiceType.regularPioneer;
+      case 3:
+        return _OldServiceType.specialPioneer;
+      default:
+        return _OldServiceType.publisher;
+    }
+  }
+
+  @override
+  void write(BinaryWriter writer, _OldServiceType obj) {
+    switch (obj) {
+      case _OldServiceType.publisher:
+        writer.writeByte(0);
+        break;
+      case _OldServiceType.auxiliaryPioneer:
+        writer.writeByte(1);
+        break;
+      case _OldServiceType.regularPioneer:
+        writer.writeByte(2);
+        break;
+      case _OldServiceType.specialPioneer:
+        writer.writeByte(3);
+        break;
+    }
+  }
+}
+
+class _OldUserSettings {
+  final _OldServiceType serviceType;
+
+  const _OldUserSettings({required this.serviceType});
+}
+
+class _OldUserSettingsAdapter extends TypeAdapter<_OldUserSettings> {
+  @override
+  final int typeId = 5;
+
+  @override
+  _OldUserSettings read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{
+      for (var i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
+    };
+    return _OldUserSettings(serviceType: fields[0] as _OldServiceType);
+  }
+
+  @override
+  void write(BinaryWriter writer, _OldUserSettings obj) {
+    writer
+      ..writeByte(1)
+      ..writeByte(0)
+      ..write(obj.serviceType);
+  }
+}
+
+void main() {
+  group('Legacy data compatibility', () {
+    test('legacy Visit(0..5) is readable by new Visit model', () async {
+      final tempDir = await Directory.systemTemp.createTemp('legacy_visit_');
+      final oldHive = HiveImpl()..init(tempDir.path);
+      oldHive.registerAdapter(_OldVisitAdapter());
+      final oldVisitsBox = await oldHive.openBox<_OldVisit>('visits');
+      await oldVisitsBox.put(
+        'legacy_visit',
+        _OldVisit(
+          date: DateTime(2025, 12, 31),
+          personName: 'Legacy Person',
+          notes: 'legacy note',
+          isReturnVisit: true,
+          isStudy: false,
+          id: 'legacy-id',
+        ),
+      );
+      await oldHive.close();
+
+      final newHive = HiveImpl()..init(tempDir.path);
+      newHive.registerAdapter(VisitAdapter());
+      newHive.registerAdapter(VisitSourceAdapter());
+      final newVisitsBox = await newHive.openBox<Visit>('visits');
+      final migratedVisit = newVisitsBox.get('legacy_visit');
+
+      expect(migratedVisit, isNotNull);
+      expect(migratedVisit!.personName, 'Legacy Person');
+      expect(migratedVisit.isReturnVisit, isTrue);
+      expect(migratedVisit.houseId, isNull);
+      expect(migratedVisit.territoryId, isNull);
+      expect(migratedVisit.visitSource, isNull);
+      await newHive.close();
+    });
+
+    test(
+      'legacy UserSettings(only serviceType) is readable by new model',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'legacy_settings_',
+        );
+        final oldHive = HiveImpl()..init(tempDir.path);
+        oldHive
+          ..registerAdapter(_OldServiceTypeAdapter())
+          ..registerAdapter(_OldUserSettingsAdapter());
+        final oldSettingsBox = await oldHive.openBox('settings');
+        await oldSettingsBox.put(
+          'user_settings',
+          const _OldUserSettings(serviceType: _OldServiceType.regularPioneer),
+        );
+        await oldHive.close();
+
+        final newHive = HiveImpl()..init(tempDir.path);
+        newHive
+          ..registerAdapter(ServiceTypeAdapter())
+          ..registerAdapter(UserSettingsAdapter());
+        final newSettingsBox = await newHive.openBox('settings');
+        final migratedSettings =
+            newSettingsBox.get('user_settings') as UserSettings?;
+
+        expect(migratedSettings, isNotNull);
+        expect(migratedSettings!.serviceType, ServiceType.regularPioneer);
+        expect(migratedSettings.standWebsiteUrl, isNull);
+        expect(migratedSettings.standUsername, isNull);
+        expect(migratedSettings.standPassword, isNull);
+        await newHive.close();
+      },
+    );
+  });
+
+  group('Storage migration runner', () {
+    test('migration runs once and persists target schema version', () async {
+      final tempDir = await Directory.systemTemp.createTemp('storage_once_');
+
+      final firstInit = StorageService(hiveDirectoryPathOverride: tempDir.path);
+      await firstInit.init();
+      final firstMigrationAt = firstInit.lastMigrationAtForTesting;
+
+      expect(firstInit.storageSchemaVersionForTesting, 2);
+      expect(firstInit.lastMigrationStatusForTesting, 'success');
+      expect(firstMigrationAt, isNotNull);
+
+      await Hive.close();
+
+      final secondInit = StorageService(
+        hiveDirectoryPathOverride: tempDir.path,
+      );
+      await secondInit.init();
+      expect(secondInit.storageSchemaVersionForTesting, 2);
+      expect(secondInit.lastMigrationAtForTesting, firstMigrationAt);
+      await Hive.close();
+    });
+
+    test('failed migration keeps version and data, creates backup', () async {
+      final tempDir = await Directory.systemTemp.createTemp('storage_fail_');
+
+      final seed = StorageService(
+        hiveDirectoryPathOverride: tempDir.path,
+        targetSchemaVersionOverrideForTesting: 1,
+      );
+      await seed.init();
+      await seed.addVisit(
+        Visit(
+          date: DateTime(2026, 1, 10),
+          personName: 'Seed person',
+          id: 'seed-visit',
+        ),
+      );
+      await seed.setStorageSchemaVersionForTesting(1);
+      await Hive.close();
+
+      final failing = StorageService(
+        hiveDirectoryPathOverride: tempDir.path,
+        forceMigrationFailureForTesting: true,
+      );
+
+      StorageMigrationException? captured;
+      try {
+        await failing.init();
+      } on StorageMigrationException catch (e) {
+        captured = e;
+      }
+
+      expect(captured, isNotNull);
+      expect(captured!.fromVersion, 1);
+      expect(captured.toVersion, 2);
+      expect(captured.backupPath, isNotNull);
+      expect(Directory(captured.backupPath!).existsSync(), isTrue);
+      expect(failing.getAllVisits().length, 1);
+      await Hive.close();
+
+      final recovery = StorageService(
+        hiveDirectoryPathOverride: tempDir.path,
+        targetSchemaVersionOverrideForTesting: 1,
+      );
+      await recovery.init();
+      final visits = recovery.getAllVisits();
+      expect(visits.length, 1);
+      expect(visits.first.id, 'seed-visit');
+      expect(recovery.storageSchemaVersionForTesting, 1);
+      await Hive.close();
+    });
+  });
+}

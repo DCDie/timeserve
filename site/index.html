@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeServe — личный журнал служения: часы, посещения, участки</title>
+<meta name="description" content="Личный журнал служения Свидетелей Иеговы: таймер и календарь часов, повторные посещения и изучения, участки с домами и квартирами на карте. Данные хранятся на телефоне.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:title" content="TimeServe — личный журнал служения">
+<meta property="og:description" content="Часы, посещения и участки в одном приложении. Данные хранятся на телефоне.">
+<meta property="og:url" content="https://dcdie.github.io/timeserve/">
+<meta property="og:image" content="https://dcdie.github.io/timeserve/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#36618e">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bar:#36618e;--paper:#f8f9ff;--card:#fff;--ink:#181c20;--soft:#4f5660;--line:#d8dde8;--accent:#2b5580;--tint:#d3e4ff;--pin:#c62f24}
+@media (prefers-color-scheme:dark){:root{--bar:#23476b;--paper:#101418;--card:#191e24;--ink:#e4e7ec;--soft:#aeb6c2;--line:#2e3641;--accent:#a3c9fe;--tint:#1f3b5c;--pin:#ff8a7e}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:3px solid #ffb300;outline-offset:3px}
+img{display:block;max-width:100%;height:auto}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.15;margin:0 0 .5em;text-wrap:balance}
+h2{font-size:clamp(1.6rem,4vw,2.3rem);letter-spacing:-.01em}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px;z-index:2}
+
+header{background:var(--bar);color:#fff;overflow:hidden;
+  background-image:linear-gradient(rgba(255,255,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.09) 1px,transparent 1px);background-size:64px 64px}
+header a{color:#fff}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding-top:16px;padding-bottom:16px;font-size:.95rem}
+nav b{margin-right:auto;display:flex;gap:10px;align-items:center;font-size:1.1rem}
+nav b img{width:32px;height:32px;border-radius:8px}
+.hero{display:grid;gap:40px;padding-top:40px}
+.hero h1{font-size:clamp(2.8rem,11vw,5.5rem);letter-spacing:-.035em}
+.lead{font-size:clamp(1.2rem,3vw,1.5rem);line-height:1.45;max-width:24ch;margin:0 0 32px}
+.actions{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.btn{display:inline-block;background:#fff;color:#1d4168!important;font-weight:700;text-decoration:none;padding:15px 26px;border-radius:12px}
+.btn:hover{background:#e4efff}
+.soon{border:1px dashed rgba(255,255,255,.65);padding:13px 18px;border-radius:12px}
+.small{font-size:.92rem;margin-top:16px}
+.hero .phone{margin:0 auto -130px}
+
+.phone{width:min(100%,300px);margin:0 auto;border:8px solid #0d0f12;border-radius:38px;background:#0d0f12;box-shadow:0 18px 44px rgba(10,30,55,.28)}
+.phone img{border-radius:30px;width:100%}
+figure{margin:0}
+figcaption{font-size:.85rem;color:var(--soft);text-align:center;margin-top:12px}
+
+section{padding:72px 0;border-bottom:1px solid var(--line)}
+.split{display:grid;gap:40px;align-items:center}
+.label{display:block;font-size:.8rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--soft);margin-bottom:10px}
+
+.month{margin:28px 0 0;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);list-style:none;margin:0;padding:0;text-align:center;font-size:.85rem;font-variant-numeric:tabular-nums}
+.days li{min-height:46px;padding-top:4px;border-top:1px solid var(--line);line-height:1.25}
+.days b{display:block;color:var(--accent);font-size:.75rem}
+.days .h{border:0;min-height:0;padding-bottom:6px;color:var(--soft);font-weight:700}
+.goal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:12px 0 6px;font-weight:700}
+.meter{height:8px;border-radius:4px;background:var(--tint);overflow:hidden}
+.meter i{display:block;height:100%;width:91.7%;background:var(--accent)}
+
+.tags{list-style:none;padding:0;margin:24px 0 0;border-top:1px solid var(--line)}
+.tags li{padding:12px 0;border-bottom:1px solid var(--line)}
+
+.pins{list-style:none;padding:0}
+.pins li{position:relative;padding:0 0 16px 32px}
+.pins li::before{content:"";position:absolute;left:4px;top:.3em;width:14px;height:14px;border-radius:50% 50% 50% 0;background:var(--pin);transform:rotate(-45deg)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.duo .phone{border-width:5px;border-radius:26px}.duo .phone img{border-radius:21px}
+.duo figure+figure{margin-top:48px}
+
+dl{display:grid;margin:24px 0 0}
+dt{font-weight:700;padding-top:16px;border-top:1px solid var(--line)}
+dd{margin:4px 0 16px;color:var(--soft);max-width:62ch}
+ol{padding-left:1.3em}ol li{margin-bottom:10px;max-width:62ch}
+footer{padding:40px 0 56px;font-size:.95rem;color:var(--soft)}
+footer ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px 24px}
+
+@media (min-width:800px){
+  .hero{grid-template-columns:1.25fr .75fr;align-items:center;padding-top:56px}
+  .hero .phone{margin-bottom:-190px}
+  .split{grid-template-columns:1fr 1fr;gap:72px}
+  .flip>:first-child{order:2}
+  dl{grid-template-columns:220px 1fr;column-gap:32px}
+  dd{margin:0;padding:16px 0;border-top:1px solid var(--line)}
+  dt{padding-bottom:16px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<header>
+  <nav class="wrap" aria-label="Разделы">
+    <b><img src="icon.png" alt="" width="32" height="32">TimeServe</b>
+    <a href="#hours">Часы</a>
+    <a href="#territories">Участки</a>
+    <a href="#install">Установка</a>
+    <a href="#support">Поддержка</a>
+  </nav>
+  <div class="wrap hero">
+    <div>
+      <h1>TimeServe</h1>
+      <p class="lead">Личный журнал служения: часы, повторные посещения и&nbsp;участки в&nbsp;одном телефоне.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/DCDie/timeserve/releases/latest/download/timeserve-arm64-v8a.apk">Скачать для Android</a>
+        <span class="soon">Скоро в App Store</span>
+      </div>
+      <p class="small">Android 7.0 и новее. <a href="#install">Как установить APK</a></p>
+      <p class="small">Неофициальное приложение, не связано с организацией Свидетелей Иеговы.</p>
+    </div>
+    <div class="phone"><img src="img/1-home.webp" width="640" height="1391" alt="Главный экран: таймер, часы за месяц 27:30 из 30:00 и календарь, где под датами записаны часы"></div>
+  </div>
+</header>
+
+<main id="main">
+<section id="hours">
+  <div class="wrap split">
+    <div>
+      <span class="label">Часы</span>
+      <h2>Видно, сколько набрано и сколько осталось</h2>
+      <p>Запустите таймер, а после остановки сохраните время. Или добавьте часы вручную за любой день. Месячная норма зависит от типа служения: 30, 50 или 100 часов, у возвещателя нормы нет.</p>
+      <p>Отдельно учитывается кредит часов (ДХД). Статистика есть за месяц и за служебный год.</p>
+      <div class="month">
+        <ul class="days" aria-label="Пример: первые три недели декабря с часами по дням">
+          <li class="h">Пн</li><li class="h">Вт</li><li class="h">Ср</li><li class="h">Чт</li><li class="h">Пт</li><li class="h">Сб</li><li class="h">Вс</li>
+          <li aria-hidden="true"></li><li>1<b>2:00</b></li><li>2</li><li>3<b>2:00</b></li><li>4</li><li>5<b>1:30</b></li><li>6<b>2:30</b></li>
+          <li>7</li><li>8</li><li>9<b>2:00</b></li><li>10</li><li>11<b>1:30</b></li><li>12</li><li>13<b>2:00</b></li>
+          <li>14</li><li>15<b>2:00</b></li><li>16</li><li>17</li><li>18<b>2:30</b></li><li>19<b>1:30</b></li><li>20<b>2:00</b></li>
+        </ul>
+        <p class="goal"><span>Декабрь (пример)</span><span>27:30 / 30:00</span></p>
+        <div class="meter" aria-hidden="true"><i></i></div>
+      </div>
+    </div>
+    <div class="phone"><img src="img/2-statistics.webp" width="640" height="1391" loading="lazy" alt="Экран статистики: часы за служебный год и за месяц, изучения, кредит часов и записи по дням"></div>
+  </div>
+</section>
+
+<section id="visits">
+  <div class="wrap split flip">
+    <div>
+      <span class="label">Посещения</span>
+      <h2>Кого и когда вы навещали</h2>
+      <p>Список людей с датами и пометками. По каждому — своя история записей.</p>
+      <ul class="tags">
+        <li><b>Повторное</b> и <b>Изучение</b> — отметки видны прямо в списке.</li>
+        <li><b>Из дома</b> — посещение можно завести из карточки дома на участке.</li>
+        <li><b>Примечания</b> — о чём говорили и к чему вернуться.</li>
+      </ul>
+    </div>
+    <div class="phone"><img src="img/3-visits.webp" width="640" height="1391" loading="lazy" alt="Список посещений с именами, датами и метками «Изучение», «Повторное», «Из дома»"></div>
+  </div>
+</section>
+
+<section id="territories">
+  <div class="wrap split">
+    <div>
+      <span class="label">Участки</span>
+      <h2>Дома и квартиры по порядку</h2>
+      <p>У участка есть номер, индекс, примечание, фотографии и записи по датам. Внутри — дома и квартиры. Квартиры можно создать сразу диапазоном номеров.</p>
+      <p>У каждого адреса можно указать язык (русский, румынский, английский), отметить отказ и добавить фото.</p>
+      <p>Участок можно выгрузить в файлы CSV и XLSX и отправить через обычное меню «Поделиться».</p>
+    </div>
+    <div class="duo">
+      <figure class="phone"><img src="img/4-territories.webp" width="640" height="1391" loading="lazy" alt="Список участков с номерами и индексами"></figure>
+      <figure class="phone"><img src="img/5-territory-detail.webp" width="640" height="1391" loading="lazy" alt="Участок 12: дома и квартиры с языком и координатами, один адрес отмечен красным"></figure>
+    </div>
+  </div>
+</section>
+
+<section id="map">
+  <div class="wrap split flip">
+    <div>
+      <span class="label">Карта</span>
+      <h2>Метка на том самом доме</h2>
+      <ul class="pins">
+        <li>Выберите точку на карте или возьмите текущее местоположение.</li>
+        <li>Маршрут до дома открывается в приложении карт на телефоне.</li>
+        <li>Геолокация нужна только для этих меток.</li>
+      </ul>
+    </div>
+    <figure>
+      <div class="phone"><img src="img/7-house-map.webp" width="640" height="1391" loading="lazy" alt="Карточка дома: тип, метка, язык и красная метка на карте"></div>
+      <figcaption>Карта: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <span class="label">Конфиденциальность</span>
+    <h2>Ваши записи остаются у вас</h2>
+    <dl>
+      <dt>Где данные</dt><dd>На телефоне. Приложение не отправляет ваши записи разработчику. Если на телефоне включено системное резервное копирование, копия может попасть в ваш аккаунт Google или iCloud.</dd>
+      <dt>Реклама и слежка</dt><dd>Рекламы и аналитики нет.</dd>
+      <dt>Карты</dt><dd>Картинки карты загружаются с серверов OpenStreetMap. Как при любом запросе, им виден ваш IP-адрес.</dd>
+      <dt>Стенд</dt><dd>По желанию можно войти в e-stand.md и видеть свои записи на стенде. Только тогда имя пользователя и пароль отправляются на этот сайт. Без входа всё остальное работает.</dd>
+      <dt>Удаление</dt><dd>Если удалить приложение, записи на телефоне сотрутся. Синхронизации между устройствами нет.</dd>
+    </dl>
+    <p><a href="privacy.html">Политика конфиденциальности</a></p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <span class="label">Android</span>
+    <h2>Как установить APK</h2>
+    <ol>
+      <li>Нажмите <a href="https://github.com/DCDie/timeserve/releases/latest/download/timeserve-arm64-v8a.apk">«Скачать для Android»</a> на телефоне.</li>
+      <li>Откройте скачанный файл.</li>
+      <li>Если телефон спросит, разрешите установку из этого источника (браузера или файлового менеджера).</li>
+      <li>Нажмите «Установить».</li>
+    </ol>
+    <p>Нужен Android 7.0 или новее. Основной файл подходит большинству телефонов. Если он не устанавливается:</p>
+    <ul>
+      <li><a href="https://github.com/DCDie/timeserve/releases/latest/download/timeserve-armeabi-v7a.apk">timeserve-armeabi-v7a.apk</a> — для старых телефонов;</li>
+      <li><a href="https://github.com/DCDie/timeserve/releases/latest/download/timeserve-x86_64.apk">timeserve-x86_64.apk</a> — для устройств с процессором Intel или AMD.</li>
+    </ul>
+    <p>Версия для iPhone готовится к публикации в App Store.</p>
+  </div>
+</section>
+
+<section id="support">
+  <div class="wrap">
+    <span class="label">Поддержка</span>
+    <h2>Что-то не работает или чего-то не хватает?</h2>
+    <p>Напишите в <a href="https://github.com/DCDie/timeserve/issues">GitHub Issues</a>: укажите модель телефона, версию приложения (она внизу экрана «Настройки») и что вы делали. Нужен аккаунт GitHub.</p>
+    <p>Страница видна всем, поэтому не присылайте имена, адреса и телефоны людей.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/DCDie/timeserve">Исходный код</a></li>
+      <li><a href="privacy.html">Политика конфиденциальности</a></li>
+      <li><a href="https://github.com/DCDie/timeserve/issues">Связаться</a></li>
+    </ul>
+    <p>TimeServe</p>
+  </div>
+</footer>
+</body>
+</html>

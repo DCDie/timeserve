@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material You dark: deeper surface, lighter foreground.
+         Sub-tile uses a tone between surface and foreground so it reads
+         as raised on the dark card. -->
+    <color name="quick_add_widget_background">@android:color/system_accent1_800</color>
+    <color name="quick_add_widget_foreground">@android:color/system_accent1_100</color>
+    <color name="quick_add_widget_accent">@android:color/system_accent1_300</color>
+    <color name="quick_add_widget_sub_tile_background">@android:color/system_accent1_700</color>
+</resources>

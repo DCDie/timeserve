@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material You light: take the system accent (which adapts to the
+         wallpaper) and use its lightest tint for the surface, darkest for
+         text. Stays in the "primary" family, so the look remains blue on
+         blue-ish wallpapers and gently shifts on other accents. -->
+    <color name="quick_add_widget_background">@android:color/system_accent1_50</color>
+    <color name="quick_add_widget_foreground">@android:color/system_accent1_900</color>
+    <color name="quick_add_widget_accent">@android:color/system_accent1_600</color>
+    <color name="quick_add_widget_sub_tile_background">@android:color/system_accent1_100</color>
+</resources>

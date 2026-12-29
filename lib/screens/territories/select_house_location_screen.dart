@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../widgets/custom_app_bar.dart';
+
+class HouseCoordinates {
+  final double latitude;
+  final double longitude;
+
+  const HouseCoordinates({required this.latitude, required this.longitude});
+}
+
+class SelectHouseLocationScreen extends StatefulWidget {
+  final double? initialLatitude;
+  final double? initialLongitude;
+
+  const SelectHouseLocationScreen({
+    super.key,
+    this.initialLatitude,
+    this.initialLongitude,
+  });
+
+  @override
+  State<SelectHouseLocationScreen> createState() =>
+      _SelectHouseLocationScreenState();
+}
+
+class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
+  static const LatLng _fallbackCenter = LatLng(47.0105, 28.8638);
+
+  final MapController _mapController = MapController();
+  LatLng? _selectedPoint;
+  bool _isLoadingLocation = false;
+
+  LatLng get _initialCenter {
+    if (widget.initialLatitude != null && widget.initialLongitude != null) {
+      return LatLng(widget.initialLatitude!, widget.initialLongitude!);
+    }
+    return _fallbackCenter;
+  }
+
+  Future<void> _pickCurrentLocation() async {
+    setState(() {
+      _isLoadingLocation = true;
+    });
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception('Службы геолокации отключены на устройстве');
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('Нет доступа к геолокации');
+      }
+
+      final position = await Geolocator.getCurrentPosition();
+      final point = LatLng(position.latitude, position.longitude);
+      setState(() {
+        _selectedPoint = point;
+      });
+      _mapController.move(point, 17);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось определить координаты: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingLocation = false;
+        });
+      }
+    }
+  }
+
+  void _save() {
+    final point = _selectedPoint;
+    if (point == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала выберите точку на карте')),
+      );
+      return;
+    }
+
+    Navigator.pop(
+      context,
+      HouseCoordinates(latitude: point.latitude, longitude: point.longitude),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialLatitude != null && widget.initialLongitude != null) {
+      _selectedPoint = LatLng(
+        widget.initialLatitude!,
+        widget.initialLongitude!,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: CustomAppBar(
+        title: 'Выбрать геометку',
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [IconButton(onPressed: _save, icon: const Icon(Icons.check))],
+      ),
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _initialCenter,
+              initialZoom: 16,
+              onTap: (_, point) {
+                setState(() {
+                  _selectedPoint = point;
+                });
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.timeserve.app',
+              ),
+              MarkerLayer(
+                markers: [
+                  if (_selectedPoint != null)
+                    Marker(
+                      point: _selectedPoint!,
+                      width: 44,
+                      height: 44,
+                      child: const Icon(
+                        Icons.location_on,
+                        size: 44,
+                        color: Colors.red,
+                      ),
+                    ),
+                ],
+              ),
+              RichAttributionWidget(
+                attributions: [
+                  TextSourceAttribution('OpenStreetMap contributors'),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            right: 16,
+            bottom: 96,
+            child: FloatingActionButton.extended(
+              onPressed: _isLoadingLocation ? null : _pickCurrentLocation,
+              icon: _isLoadingLocation
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location),
+              label: const Text('Текущая'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

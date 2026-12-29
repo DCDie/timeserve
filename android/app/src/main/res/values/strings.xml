@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_add_widget_title">Быстро добавить</string>
+    <string name="quick_add_widget_subtitle">Дом или квартира</string>
+    <string name="quick_add_widget_description">Быстрое добавление дома, участка, посещения или часов</string>
+    <string name="quick_add_btn_house">Дом</string>
+    <string name="quick_add_btn_territory">Участок</string>
+    <string name="quick_add_btn_hours">Часы</string>
+    <string name="quick_add_btn_visit">Посещение</string>
+    <string name="quick_add_hours_widget_title">Записать часы</string>
+    <string name="quick_add_hours_widget_subtitle">Отчёт за день</string>
+    <string name="quick_add_hours_widget_description">Запись часов служения за выбранный день</string>
+</resources>
