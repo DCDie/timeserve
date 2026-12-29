@@ -1,0 +1,170 @@
+name: App Store
+
+on:
+  # Android-сборка поднимает версию в pubspec.yaml и пушит с [skip ci], поэтому ждём её конца.
+  workflow_run:
+    workflows: [Android Build]
+    types: [completed]
+    branches: [main]
+  # Раз в день: повторить то, что отложено из-за идущей проверки.
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Собрать и проверить, но не загружать
+        type: boolean
+        default: true
+      force:
+        description: Выпускать без изменений в коде или после отклонения
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # только для тега appstore-v*
+
+concurrency:
+  group: appstore
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: App Store
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: macos-26
+    environment: appstore
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      EVENT: ${{ github.event_name }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      FORCE: ${{ inputs.force }}
+    steps:
+      - name: Проверить ключ App Store Connect
+        id: key
+        env:
+          HAS_KEY: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        run: |
+          if [ "$HAS_KEY" = true ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Нет секретов ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 в окружении appstore: выпуск пропущен"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Решить, нужен ли выпуск
+        id: decide
+        if: steps.key.outputs.ok == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+        run: |
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          fastlane ios decide
+
+      - name: Версия
+        if: steps.decide.outputs.release == 'true'
+        env:
+          V: ${{ steps.decide.outputs.version }}
+          N: ${{ steps.decide.outputs.build }}
+        run: printf 'VERSION=%s\nBUILD_NUMBER=%s\n' "$V" "$N" >> "$GITHUB_ENV"
+
+      - name: Flutter
+        if: steps.decide.outputs.release == 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Тесты
+        if: steps.decide.outputs.release == 'true'
+        run: |
+          flutter pub get
+          flutter test
+
+      # Без подписи: иначе каждый чистый раннер создавал бы новый сертификат разработки.
+      - name: Архив
+        if: steps.decide.outputs.release == 'true'
+        run: |
+          flutter build ios --release --config-only --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+          (cd ios && pod install)
+          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Подписать и экспортировать
+        if: steps.decide.outputs.release == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+        run: |
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist ios/ExportOptions.plist -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Проверить ipa
+        if: steps.decide.outputs.release == 'true'
+        run: |
+          ipa=$(ls "$RUNNER_TEMP"/ipa/*.ipa)
+          unzip -q "$ipa" -d "$RUNNER_TEMP/check"
+          app=$(echo "$RUNNER_TEMP"/check/Payload/*.app)
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
+          test "$(read_key CFBundleIdentifier "$app/Info.plist")" = com.timeserve.app
+          test "$(read_key CFBundleShortVersionString "$app/Info.plist")" = "$VERSION"
+          test "$(read_key CFBundleVersion "$app/Info.plist")" = "$BUILD_NUMBER"
+          # Профиль App Store: без списка устройств и без отладки.
+          profile="$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$app/embedded.mobileprovision" > "$profile"
+          if grep -qE 'ProvisionedDevices|ProvisionsAllDevices' "$profile"; then exit 1; fi
+          test "$(read_key Entitlements:get-task-allow "$profile")" = false
+          codesign --verify --deep --strict "$app"
+          signature=$(codesign -dvv "$app" 2>&1)
+          grep -qE '^Authority=(Apple|iPhone) Distribution' <<< "$signature"
+          echo "IPA=$ipa" >> "$GITHUB_ENV"
+
+      - name: Загрузить и отправить на проверку
+        if: steps.decide.outputs.release == 'true' && env.DRY_RUN != 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+        run: |
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          fastlane ios release
+
+      - name: Тег на выпущенном коммите
+        if: steps.decide.outputs.release == 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="appstore-v$VERSION"
+          sha=$(git rev-parse HEAD)
+          # Повторная отправка той же версии после отклонения: тег переносится.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" ||
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$sha" -F force=true
+
+      - name: Удалить ключ
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

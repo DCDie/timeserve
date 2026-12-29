@@ -1,0 +1,106 @@
+require "tmpdir"
+require File.expand_path("decision.rb")
+
+skip_docs
+
+APP_ID = "com.timeserve.app"
+
+def git(*args)
+  out = IO.popen(["git", *args], &:read)
+  UI.user_error!("git #{args.first} завершился с ошибкой") unless $?.success?
+  out
+end
+
+def last_tag
+  git("tag", "-l", "appstore-v*", "--sort=-v:refname").split.first
+end
+
+def asc_app
+  app_store_connect_api_key(
+    key_id: ENV.fetch("ASC_KEY_ID"),
+    issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+    key_filepath: ENV.fetch("ASC_KEY_PATH")
+  )
+  Spaceship::ConnectAPI::App.find(APP_ID) || UI.user_error!("Приложение #{APP_ID} не найдено: проверьте ключ")
+end
+
+# Что делать сейчас: состояние App Store + изменения в git с последнего тега.
+def plan(app)
+  found = app.get_app_store_versions(filter: { platform: "IOS" }, includes: "build")
+  versions = found.map do |v|
+    Decision::Version.new(v.version_string, v.app_version_state || v.app_store_state, !v.build.nil?)
+  end
+  tag = last_tag
+  changed = tag.nil? || Decision.app_changed?(
+    git("diff", "-z", "--name-only", "--no-renames", tag, "HEAD").split("\0"),
+    git("diff", "-U0", tag, "HEAD", "--", ":/pubspec.yaml")
+  )
+  action, message = Decision.decide(
+    event: ENV.fetch("EVENT"), force: ENV["FORCE"] == "true", dry_run: ENV["DRY_RUN"] == "true",
+    versions: versions, changed: changed
+  )
+  version = Decision.version(versions, pubspec: File.read("../pubspec.yaml", encoding: "UTF-8")[/^version:\s*([\d.]+)/, 1]) if action == :release
+  [action, message, version, found]
+end
+
+# Свой файл fastlane/release_notes/<locale>.txt берётся, только если менялся после последнего тега.
+def notes(locale)
+  file = "release_notes/#{locale}.txt"
+  tag = last_tag
+  if File.exist?(file) && (tag.nil? || !git("diff", "--name-only", tag, "HEAD", "--", file).empty?)
+    return File.read(file, encoding: "UTF-8").strip
+  end
+  locale.start_with?("ru") ? "Исправления ошибок и улучшения." : "Bug fixes and improvements."
+end
+
+platform :ios do
+  desc "Решить, нужен ли выпуск (ничего не меняет)"
+  lane :decide do
+    action, message, version = plan(asc_app)
+    $stdout.puts "::#{action == :blocked ? 'warning' : 'notice'}::#{message}"
+    File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |out|
+      out.puts "release=#{action == :release}"
+      if version
+        out.puts "version=#{version}"
+        out.puts "build=#{Time.now.utc.strftime('%Y%m%d%H%M')}"
+      end
+    end
+  end
+
+  desc "Загрузить готовый ipa и отправить на проверку"
+  lane :release do
+    app = asc_app
+    build = ENV.fetch("BUILD_NUMBER")
+    # Пока шла сборка, версию могли отправить руками: идущую проверку не трогаем.
+    recheck = lambda do
+      action, message, version, found = plan(app)
+      UI.user_error!(message) unless action == :release
+      UI.user_error!("Версия изменилась: собрана #{ENV['VERSION']}, нужна #{version}") unless version == ENV.fetch("VERSION")
+      found
+    end
+    recheck.call
+
+    # Загружает и ждёт обработки именно этого билда, тестерам ничего не раздаёт.
+    upload_to_testflight(app_identifier: APP_ID, ipa: ENV.fetch("IPA"), skip_submission: true)
+
+    latest = recheck.call.max_by { |v| Gem::Version.new(v.version_string) }
+    locales = latest ? latest.get_app_store_version_localizations.map(&:locale) : []
+    upload_to_app_store(
+      app_identifier: APP_ID,
+      app_version: ENV.fetch("VERSION"),
+      build_number: build,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      metadata_path: Dir.mktmpdir, # пусто: кроме «Что нового» ничего не меняем
+      release_notes: locales.to_h { |l| [l, notes(l)] },
+      submit_for_review: true,
+      automatic_release: true,
+      force: true,
+      run_precheck_before_submit: false,
+      submission_information: {
+        export_compliance_uses_encryption: false,
+        add_id_info_uses_idfa: false
+      }
+    )
+  end
+end
