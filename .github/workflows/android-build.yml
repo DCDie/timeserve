@@ -142,7 +142,8 @@ jobs:
             fi
             echo "Push rejected (attempt ${attempt}), rebasing on origin/main…"
             git fetch origin main
-            git rebase origin/main
+            # сборка Flutter правит файлы в репозитории, без autostash rebase падает
+            git rebase --autostash origin/main
           done
           git push origin HEAD:main
 
