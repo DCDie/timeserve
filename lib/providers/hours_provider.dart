@@ -29,6 +29,11 @@ class HoursProvider with ChangeNotifier {
   int _currentMonthInvitations = 0;
 
   HoursProvider(this._storageService) {
+    // Таймер переживает выгрузку приложения системой.
+    final storedStart = _storageService.timerStart;
+    if (storedStart != null) {
+      _runTimer(storedStart);
+    }
     loadHourEntries();
   }
 
@@ -170,8 +175,7 @@ class HoursProvider with ChangeNotifier {
     if (!_isTimerRunning || _timerStartTime == null) {
       return 0;
     }
-    final elapsed = DateTime.now().difference(_timerStartTime!);
-    return _timerMinutesFromElapsed(elapsed);
+    return _timerMinutesFromElapsed(_elapsed);
   }
 
   /// Получить текущее время таймера в часах
@@ -184,13 +188,19 @@ class HoursProvider with ChangeNotifier {
     if (!_isTimerRunning || _timerStartTime == null) {
       return '00:00:00';
     }
-    final elapsed = DateTime.now().difference(_timerStartTime!);
+    final elapsed = _elapsed;
     final hours = elapsed.inHours;
     final minutes = elapsed.inMinutes.remainder(60);
     final seconds = elapsed.inSeconds.remainder(60);
     return '${hours.toString().padLeft(2, '0')}:'
         '${minutes.toString().padLeft(2, '0')}:'
         '${seconds.toString().padLeft(2, '0')}';
+  }
+
+  /// Не меньше нуля: часы устройства могли перевести назад.
+  Duration get _elapsed {
+    final elapsed = DateTime.now().difference(_timerStartTime!);
+    return elapsed.isNegative ? Duration.zero : elapsed;
   }
 
   /// Рассчитать минуты таймера:
@@ -207,15 +217,28 @@ class HoursProvider with ChangeNotifier {
   void startTimer() {
     if (_isTimerRunning) return;
 
+    _runTimer(DateTime.now());
+    _persistTimerStart(_timerStartTime);
+
+    notifyListeners();
+  }
+
+  void _runTimer(DateTime start) {
     _isTimerRunning = true;
-    _timerStartTime = DateTime.now();
+    _timerStartTime = start;
 
     // Обновляем каждую секунду
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       notifyListeners();
     });
+  }
 
-    notifyListeners();
+  Future<void> _persistTimerStart(DateTime? value) async {
+    try {
+      await _storageService.setTimerStart(value);
+    } catch (e) {
+      debugPrint('Error saving timer start: $e');
+    }
   }
 
   /// Остановить таймер
@@ -225,6 +248,7 @@ class HoursProvider with ChangeNotifier {
     _isTimerRunning = false;
     _timer?.cancel();
     _timer = null;
+    _persistTimerStart(null);
 
     notifyListeners();
   }

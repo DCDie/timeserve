@@ -139,6 +139,7 @@ class StorageService {
   static const String _lastMigrationAtKey = 'last_migration_at';
   static const String _lastMigrationBackupPathKey =
       'last_migration_backup_path';
+  static const String _timerStartKey = 'timer_start';
 
   final String? _hiveDirectoryPathOverride;
   final bool _forceMigrationFailureForTesting;
@@ -418,6 +419,18 @@ class StorageService {
   @visibleForTesting
   Future<void> setStorageSchemaVersionForTesting(int version) async {
     await _storageMetaBoxInstance?.put(_storageSchemaVersionKey, version);
+  }
+
+  // Running hours timer
+  DateTime? get timerStart =>
+      _storageMetaBoxInstance?.get(_timerStartKey) as DateTime?;
+
+  Future<void> setTimerStart(DateTime? value) async {
+    if (value == null) {
+      await _storageMetaBoxInstance?.delete(_timerStartKey);
+    } else {
+      await _storageMetaBoxInstance?.put(_timerStartKey, value);
+    }
   }
 
   // Hour Entries
