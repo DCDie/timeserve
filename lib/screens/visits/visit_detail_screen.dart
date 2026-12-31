@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../models/visit.dart';
+import '../../providers/territory_houses_provider.dart' show pluralRu;
 import '../../providers/visit_records_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
-import '../../utils/status_colors.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
-import 'add_visit_record_screen.dart';
-import 'edit_visit_screen.dart';
-import 'edit_visit_record_screen.dart';
-import 'visit_tag.dart';
+import '../../widgets/section_header.dart';
+import '../../widgets/status_label.dart';
+import '../territories/house_detail_screen.dart';
+import '../territories/territory_detail_screen.dart';
+import 'add_visit_screen.dart';
+import 'talk_sheet.dart';
+import 'visit_common.dart';
 
 class VisitDetailScreen extends StatefulWidget {
   final Visit visit;
@@ -23,13 +28,81 @@ class VisitDetailScreen extends StatefulWidget {
 }
 
 class _VisitDetailScreenState extends State<VisitDetailScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<VisitRecordsProvider>().loadRecordsForVisit(widget.visit.id);
-    });
+  bool _pickingMeeting = false;
+
+  /// Переход к дому или участку посещения; null, если их уже нет.
+  Widget? _sourceScreen(StorageService storage, Visit visit) {
+    for (final territory in storage.getAllTerritories()) {
+      final houses = storage.getHousesForTerritory(territory.id);
+      final house = houses.where((h) => h.id == visit.houseId).firstOrNull;
+      if (house != null) {
+        // Квартиру показываем в её доме.
+        final parent = houses
+            .where((h) => h.id == house.parentHouseId)
+            .firstOrNull;
+        return HouseDetailScreen(
+          house: parent ?? house,
+          territoryFieldNumber: territory.fieldNumber,
+        );
+      }
+    }
+    final territory = storage
+        .getAllTerritories()
+        .where((t) => t.id == visit.territoryId)
+        .firstOrNull;
+    return territory == null
+        ? null
+        : TerritoryDetailScreen(territory: territory);
+  }
+
+  Future<void> _call(String phone) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var ok = false;
+    try {
+      ok = await launchUrl(
+        Uri(scheme: 'tel', path: phone),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+    if (!ok) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Не удалось позвонить: $phone')),
+      );
+    }
+  }
+
+  void _editPhone(Visit visit) =>
+      showAppSheet<void>(context, builder: (_) => _PhoneSheet(visit: visit));
+
+  Future<void> _delete(Visit visit, int records) async {
+    final count =
+        '$records ${pluralRu(records, 'запись', 'записи', 'записей')}';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Удалить «${visit.personName}» и $count?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              'Удалить',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await context.read<VisitsProvider>().deleteVisit(visit.id);
+    if (!mounted) return;
+    navigator.pop();
+    messenger.showSnackBar(const SnackBar(content: Text('Посещение удалено')));
   }
 
   @override
@@ -40,18 +113,18 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
       (v) => v.id == widget.visit.id,
       orElse: () => widget.visit,
     );
-    final isFromHouse = visit.visitSource == VisitSource.house;
-    final recordsProvider = context.watch<VisitRecordsProvider>();
-    final records = recordsProvider.records
-        .where((r) => r.visitId == visit.id)
-        .toList();
-    final lastReturnVisitDate = context
-        .read<StorageService>()
-        .getLastReturnVisitDate(visit.id);
-    final source = isFromHouse
-        ? context.read<StorageService>().getVisitSourceLabel(visit)
-        : null;
-    final colors = Theme.of(context).colorScheme;
+    // watch нужен для перестройки; список провайдера держит записи только
+    // последнего открытого посещения, поэтому читаем из хранилища.
+    context.watch<VisitRecordsProvider>();
+    final storage = context.read<StorageService>();
+    final records = storage.getVisitRecords(visit.id)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final source = storage.getVisitSourceLabel(visit);
+    final theme = Theme.of(context);
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
+    final phone = visit.phone;
+    final meeting = visit.nextMeeting;
+    final notes = visit.notes;
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -62,325 +135,225 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            tooltip: 'Править',
-            onPressed: () async {
-              final deleted = await Navigator.push<bool>(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => EditVisitScreen(visit: visit),
-                ),
-              );
-              if (deleted == true && context.mounted) Navigator.pop(context);
+          PopupMenuButton<bool>(
+            tooltip: 'Меню',
+            onSelected: (edit) {
+              if (edit) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AddVisitScreen(visit: visit),
+                  ),
+                );
+              } else {
+                _delete(visit, records.length);
+              }
             },
-          ),
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: 'Добавить запись',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AddVisitRecordScreen(visitId: visit.id),
-                ),
-              );
-            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: true, child: Text('Править')),
+              PopupMenuItem(value: false, child: Text('Удалить посещение')),
+            ],
           ),
         ],
       ),
       body: ContentWidth(
-        child: Builder(
-          builder: (context) {
-            if (recordsProvider.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // Visit info card
-                Card(
-                  margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor:
-                                  visit.isReturnVisit ||
-                                      visit.isStudy ||
-                                      isFromHouse
-                                  ? colors.primary
-                                  : colors.surfaceContainerHighest,
-                              child: Icon(
-                                visit.isStudy ? Icons.school : Icons.person,
-                                color:
-                                    visit.isReturnVisit ||
-                                        visit.isStudy ||
-                                        isFromHouse
-                                    ? colors.onPrimary
-                                    : colors.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    visit.personName,
-                                    style: Theme.of(context).textTheme.titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Дата создания: ${DateFormat('dd.MM.yyyy').format(visit.date)}',
-                                    style: Theme.of(context).textTheme.bodyMedium
-                                        ?.copyWith(color: colors.mutedText),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (visit.isReturnVisit ||
-                            visit.isStudy ||
-                            isFromHouse) ...[
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              if (isFromHouse)
-                                VisitTag(
-                                  'Из дома',
-                                  background: colors.infoBackground,
-                                  foreground: colors.infoText,
-                                ),
-                              if (visit.isReturnVisit)
-                                VisitTag(
-                                  'Повторное посещение',
-                                  background: colors.primaryContainer,
-                                  foreground: colors.onPrimaryContainer,
-                                ),
-                              if (visit.isStudy)
-                                VisitTag(
-                                  'Изучение',
-                                  background: colors.successBackground,
-                                  foreground: colors.successText,
-                                ),
-                            ],
-                          ),
-                        ],
-                        if (source != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            'Источник: $source',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.mutedText),
-                          ),
-                        ],
-                        if (lastReturnVisitDate != null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: colors.infoBackground,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.access_time,
-                                  color: colors.infoText,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Последнее повторное: ${DateFormat('dd.MM.yyyy').format(lastReturnVisitDate)}',
-                                    style: TextStyle(
-                                      color: colors.infoText,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (visit.notes != null && visit.notes!.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            'Примечание:',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            visit.notes!,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Records section
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(visit.personName, style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  StatusLabel(visitStatus(visit)),
+                  const SizedBox(height: 4),
+                  Text('Знакомы с ${dayLabel(visit.date)}', style: muted),
+                  if (records.isNotEmpty)
                     Text(
-                      'ЗАПИСИ',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colors.mutedText,
-                      ),
+                      'Последнее повторное: ${dayLabel(records.first.date)}',
+                      style: muted,
                     ),
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                AddVisitRecordScreen(visitId: visit.id),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add),
-                      label: const Text('Добавить запись'),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                if (records.isEmpty)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32.0),
-                      child: Column(
+                ],
+              ),
+            ),
+            if (source != null)
+              Builder(
+                builder: (context) {
+                  final screen = _sourceScreen(storage, visit);
+                  return ListTile(
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: Text(source),
+                    trailing: screen == null
+                        ? null
+                        : const Icon(Icons.chevron_right),
+                    onTap: screen == null
+                        ? null
+                        : () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => screen),
+                            );
+                            // Там могли поменять номер дома или участка.
+                            if (mounted) setState(() {});
+                          },
+                  );
+                },
+              ),
+            if (notes != null && notes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(notes, style: muted),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton.icon(
+                style: largeButtonStyle,
+                onPressed: () => showTalkSheet(context, visit: visit),
+                icon: const Icon(Icons.edit_note),
+                label: const Text('Записать разговор'),
+              ),
+            ),
+            GroupTile(
+              first: true,
+              child: ListTile(
+                leading: const Icon(Icons.call_outlined),
+                title: const Text('Телефон'),
+                subtitle: phone == null || phone.isEmpty ? null : Text(phone),
+                trailing: phone == null || phone.isEmpty
+                    ? TextButton(
+                        onPressed: () => _editPhone(visit),
+                        child: const Text('Добавить'),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.note_add_outlined,
-                            size: 64,
-                            color: colors.outline,
+                          IconButton(
+                            tooltip: 'Позвонить: ${visit.personName}',
+                            icon: const Icon(Icons.call),
+                            onPressed: () => _call(phone),
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Нет записей',
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: colors.mutedText),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Добавьте первую запись о посещении',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.mutedText),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            tooltip: 'Изменить телефон',
+                            icon: const Icon(Icons.edit),
+                            onPressed: () => _editPhone(visit),
                           ),
                         ],
                       ),
-                    ),
-                  )
-                else
-                  ...records.map(
-                    (record) => Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.1),
-                          child: Icon(
-                            Icons.calendar_today,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          DateFormat('dd.MM.yyyy').format(record.date),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: record.notes != null && record.notes!.isNotEmpty
-                            ? Text(record.notes!)
-                            : null,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  EditVisitRecordScreen(record: record),
-                            ),
-                          );
-                        },
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Удалить запись',
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => AlertDialog(
-                                title: const Text('Удалить запись?'),
-                                content: const Text(
-                                  'Вы уверены, что хотите удалить эту запись?',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: const Text('Отмена'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      recordsProvider.deleteRecord(
-                                        record.id,
-                                        visit.id,
-                                      );
-                                      Navigator.pop(context);
-                                    },
-                                    child: Text(
-                                      'Удалить',
-                                      style: TextStyle(color: colors.error),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
+              ),
+            ),
+            GroupTile(
+              last: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.event),
+                    title: const Text('Следующая встреча'),
+                    subtitle: meeting == null
+                        ? null
+                        : Text(meetingLabel(meeting)),
                   ),
-              ],
-            );
-          },
+                  // Кнопка под строкой: рядом с заголовком она не влезает при 200%.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _pickingMeeting
+                        ? MeetingChips(
+                            value: meeting,
+                            onChanged: (date) {
+                              setState(() => _pickingMeeting = false);
+                              visit.nextMeeting = date;
+                              context.read<VisitsProvider>().updateVisit(visit);
+                            },
+                          )
+                        : Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () =>
+                                  setState(() => _pickingMeeting = true),
+                              child: Text(
+                                meeting == null ? 'Назначить' : 'Изменить',
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader('История разговоров'),
+            if (records.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Нет записей', style: muted),
+              ),
+            for (final (i, record) in records.indexed)
+              GroupTile(
+                key: ValueKey(record.id),
+                first: i == 0,
+                last: i == records.length - 1,
+                child: ListTile(
+                  title: Text(dayLabel(record.date), style: muted),
+                  subtitle: record.notes == null || record.notes!.isEmpty
+                      ? null
+                      : Text(record.notes!, style: theme.textTheme.bodyLarge),
+                  onTap: () => showTalkRecordSheet(
+                    context,
+                    visit: visit,
+                    record: record,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => AddVisitRecordScreen(visitId: visit.id),
-            ),
-          );
-        },
-        tooltip: 'Добавить запись',
-        child: const Icon(Icons.add),
-      ),
+    );
+  }
+}
+
+class _PhoneSheet extends StatefulWidget {
+  final Visit visit;
+
+  const _PhoneSheet({required this.visit});
+
+  @override
+  State<_PhoneSheet> createState() => _PhoneSheetState();
+}
+
+class _PhoneSheetState extends State<_PhoneSheet> {
+  late final _phone = TextEditingController(text: widget.visit.phone ?? '');
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final visits = context.read<VisitsProvider>();
+    final navigator = Navigator.of(context);
+    final phone = _phone.text.trim();
+    widget.visit.phone = phone.isEmpty ? null : phone;
+    await visits.updateVisit(widget.visit);
+    navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSheet(
+      title: 'Телефон',
+      listenables: [_phone],
+      isDirty: () => _phone.text != (widget.visit.phone ?? ''),
+      footer: FilledButton(onPressed: _save, child: const Text('Сохранить')),
+      children: [
+        TextField(
+          controller: _phone,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Номер'),
+          keyboardType: TextInputType.phone,
+        ),
+      ],
     );
   }
 }
