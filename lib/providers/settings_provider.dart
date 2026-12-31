@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/user_settings.dart';
 import '../services/storage_service.dart';
+import '../utils/app_accent.dart';
 
 class SettingsProvider with ChangeNotifier {
   final StorageService _storageService;
@@ -14,9 +15,16 @@ class SettingsProvider with ChangeNotifier {
   int? get monthlyHourGoal => _settings.monthlyHourGoal;
   int? get yearlyHourGoal => _settings.yearlyHourGoal;
   String get serviceTypeName => _settings.serviceTypeName;
+  AppAccent get accent => AppAccent.fromName(_settings.accentColor);
 
   Future<void> updateServiceType(ServiceType serviceType) async {
     _settings.serviceType = serviceType;
+    await _storageService.saveUserSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> updateAccent(AppAccent accent) async {
+    _settings.accentColor = accent.name;
     await _storageService.saveUserSettings(_settings);
     notifyListeners();
   }

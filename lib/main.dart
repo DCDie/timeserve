@@ -17,6 +17,7 @@ import 'providers/visit_records_provider.dart';
 import 'providers/visits_provider.dart';
 import 'screens/home/home_screen.dart';
 import 'services/storage_service.dart';
+import 'utils/app_accent.dart';
 import 'utils/stand_links.dart';
 import 'utils/status_colors.dart';
 import 'utils/widget_launcher.dart';
@@ -115,19 +116,17 @@ void main() async {
   );
 }
 
-ThemeData buildAppTheme(Brightness brightness) {
-  var colorScheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF2196F3),
-    brightness: brightness,
-  );
+ThemeData buildAppTheme(
+  Brightness brightness, [
+  AppAccent accent = AppAccent.blue,
+]) {
+  var colorScheme = accent.scheme(brightness);
   final ios = isIos;
   final dark = brightness == Brightness.dark;
   if (ios) {
     final card = Color(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
     final nested = Color(dark ? 0xFF2C2C2E : 0xFFFFFFFF);
     colorScheme = colorScheme.copyWith(
-      primary: Color(dark ? 0xFF4AA3FF : 0xFF0068D6),
-      onPrimary: dark ? Colors.black : Colors.white,
       error: Color(dark ? 0xFFFF6961 : 0xFFD70015),
       onError: dark ? Colors.black : Colors.white,
       surface: card,
@@ -153,7 +152,7 @@ ThemeData buildAppTheme(Brightness brightness) {
             style: FilledButton.styleFrom(
               minimumSize: const Size(64, 50),
               shape: const StadiumBorder(),
-              backgroundColor: dark ? const Color(0xFF0A6FE0) : null,
+              backgroundColor: dark ? accent.iosDarkFill : null,
               foregroundColor: dark ? Colors.white : null,
             ),
           )
@@ -254,11 +253,12 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.select<SettingsProvider, AppAccent>((p) => p.accent);
     return MaterialApp(
       title: 'TimeServe',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
+      theme: buildAppTheme(Brightness.light, accent),
+      darkTheme: buildAppTheme(Brightness.dark, accent),
       themeMode: ThemeMode.system,
       home: const HomeScreen(),
       localizationsDelegates: const [

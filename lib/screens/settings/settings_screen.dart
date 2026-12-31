@@ -8,6 +8,7 @@ import '../../providers/stand_auth_provider.dart';
 import '../../providers/stand_bookings_provider.dart';
 import '../../models/user_settings.dart';
 import '../../utils/status_colors.dart';
+import 'accent_section.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/update_bar.dart';
@@ -127,6 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   currentType,
                   settingsProvider,
                 ),
+                const AccentSection(),
                 
                 const SizedBox(height: 32),
                 
