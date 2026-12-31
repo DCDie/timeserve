@@ -104,6 +104,9 @@ void main() {
   testWidgets('от 600 панель слева, вкладка и набранное остаются', (
     tester,
   ) async {
+    // Строка состояния не должна добавлять высоту нижней панели.
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.resetPadding);
     await pumpHome(tester, const Size(400, 800));
     expect(find.byType(NavigationRail), findsNothing);
     expect(tester.getSize(find.byType(NavigationBar)).height, 64);

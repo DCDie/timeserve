@@ -144,12 +144,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           maintainState: true,
           child: MediaQuery.removePadding(
             context: context,
+            removeTop: true,
             removeBottom: !wide,
             child: const UpdateBar(),
           ),
         ),
         if (!wide && !keyboard)
-          AppNavigationBar(currentIndex: _currentIndex, onSelected: changeTab),
+          // Без Scaffold отступ под строку состояния достался бы и панели.
+          MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: AppNavigationBar(
+              currentIndex: _currentIndex,
+              onSelected: changeTab,
+            ),
+          ),
       ],
     );
   }

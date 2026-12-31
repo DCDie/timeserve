@@ -151,19 +151,27 @@ class _HoursScreenState extends State<HoursScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _timer(hours),
-                  _month(hours),
+                  // Иначе чтение с экрана сливает весь экран в один элемент.
+                  Semantics(container: true, child: _timer(hours)),
+                  Semantics(
+                    container: true,
+                    button: true,
+                    child: _month(hours),
+                  ),
                   _stand(),
                   const SectionHeader('Календарь'),
-                  HoursCalendar(
-                    hourEntries: hours.hourEntries,
-                    month: hours.selectedMonth,
-                    selectedDay: hours.selectedDay,
-                    onMonthChanged: (month) {
-                      hours.setSelectedMonth(month);
-                      context.read<VisitsProvider>().setSelectedMonth(month);
-                    },
-                    onDaySelected: _selectDay,
+                  Semantics(
+                    container: true,
+                    child: HoursCalendar(
+                      hourEntries: hours.hourEntries,
+                      month: hours.selectedMonth,
+                      selectedDay: hours.selectedDay,
+                      onMonthChanged: (month) {
+                        hours.setSelectedMonth(month);
+                        context.read<VisitsProvider>().setSelectedMonth(month);
+                      },
+                      onDaySelected: _selectDay,
+                    ),
                   ),
                   ..._day(hours),
                 ],
