@@ -251,10 +251,14 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
             if (tab == 0) ...[
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  // iOS: поля внутри прокрутки, чипы уезжают за край экрана.
+                  padding: isIos
+                      ? const EdgeInsets.only(top: 8)
+                      : const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: isIos
                       ? SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Row(spacing: 8, children: chips),
                         )
                       : Wrap(spacing: 8, children: chips),

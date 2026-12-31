@@ -169,7 +169,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         Text(
                           time(goal == null ? regular + credit : inNorm),
                           textAlign: TextAlign.center,
-                          style: theme.textTheme.displaySmallEmphasized,
+                          style: theme.textTheme.displaySmallEmphasized
+                              ?.copyWith(
+                                fontWeight: isIos ? FontWeight.w700 : null,
+                              ),
                         ),
                         Text(
                           goal == null
@@ -205,7 +208,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const LargeTitle('Статистика'),
+                      const LargeTitle('Статистика', toolbar: false),
                       if (isIos)
                         IosCard(
                           padding: const EdgeInsets.symmetric(vertical: 8),

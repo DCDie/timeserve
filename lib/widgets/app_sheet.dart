@@ -45,8 +45,12 @@ class AppSheet extends StatelessWidget {
   /// От чего [isDirty] меняется без перестроения листа (контроллеры полей).
   final List<Listenable> listenables;
 
+  /// Только iOS: кнопка 44×44 в шапке справа.
+  final Widget? iosAction;
+
   const AppSheet({
     super.key,
+    this.iosAction,
     required this.title,
     required this.children,
     this.footer,
@@ -87,20 +91,16 @@ class AppSheet extends StatelessWidget {
 
   Widget _iosHeader(BuildContext context) {
     final theme = Theme.of(context);
+    final round = IconButton.styleFrom(
+      fixedSize: const Size.square(44),
+      foregroundColor: theme.colorScheme.onSurface,
+      backgroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Row(
         children: [
-          _closeButton(
-            context,
-            style: IconButton.styleFrom(
-              fixedSize: const Size.square(44),
-              foregroundColor: theme.colorScheme.onSurface,
-              backgroundColor: theme.colorScheme.onSurface.withValues(
-                alpha: 0.08,
-              ),
-            ),
-          ),
+          _closeButton(context, style: round),
           Expanded(
             child: _titleText(
               theme.textTheme.titleMedium?.copyWith(
@@ -111,8 +111,16 @@ class AppSheet extends StatelessWidget {
               align: TextAlign.center,
             ),
           ),
-          // Уравновешивает кнопку слева: заголовок строго по центру.
-          const SizedBox(width: 44),
+          // Без действия тоже занимает место: заголовок строго по центру.
+          SizedBox.square(
+            dimension: 44,
+            child: iosAction == null
+                ? null
+                : IconButtonTheme(
+                    data: IconButtonThemeData(style: round),
+                    child: iosAction!,
+                  ),
+          ),
         ],
       ),
     );
@@ -136,7 +144,12 @@ class AppSheet extends StatelessWidget {
                   height: 5,
                   margin: const EdgeInsets.only(top: 6),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.outline,
+                    // Нейтральный: outline из акцента выходит цветным.
+                    color: Color(
+                      theme.brightness == Brightness.dark
+                          ? 0x4DEBEBF5
+                          : 0x4D3C3C43,
+                    ),
                     borderRadius: BorderRadius.circular(2.5),
                   ),
                 ),
@@ -178,7 +191,12 @@ class AppSheet extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + keyboard),
             child: GlassBackground(
               radius: 38,
-              tint: theme.colorScheme.surface.withValues(alpha: 0.65),
+              // Серый фон страницы: на белом стекле пропадали карточки и поля.
+              tint:
+                  (theme.brightness == Brightness.dark
+                          ? const Color(0xFF1C1C1E)
+                          : theme.scaffoldBackgroundColor)
+                      .withValues(alpha: 0.9),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(38),
                 child: sheet,
@@ -198,10 +216,21 @@ class AppSheet extends StatelessWidget {
   }
 }
 
-/// В листе iOS невыбранные чипы серые, поля — «вложенного» цвета.
+/// В листе iOS невыбранные чипы серые, поля — «вложенного» цвета; в тёмной
+/// теме карточки светлее страничных, иначе сливаются с листом.
 ThemeData _iosSheetTheme(ThemeData theme) {
   final chips = theme.chipTheme;
+  var colors = theme.colorScheme;
+  if (theme.brightness == Brightness.dark) {
+    final card = colors.surfaceContainerHigh;
+    colors = colors.copyWith(
+      surfaceContainerLowest: card,
+      surfaceContainerLow: card,
+      surfaceContainer: card,
+    );
+  }
   return theme.copyWith(
+    colorScheme: colors,
     chipTheme: chips.copyWith(
       color: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)

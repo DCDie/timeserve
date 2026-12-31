@@ -162,8 +162,30 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
     final notHome = apartment.notHomeAt;
     final fields = ValueKey('${apartment.id}-$_revision');
 
+    final menu = PopupMenuButton<VoidCallback>(
+      tooltip: 'Действия с квартирой',
+      icon: isIos ? const Icon(Icons.more_horiz) : null,
+      onSelected: (action) => action(),
+      itemBuilder: (menu) => [
+        appMenuItem(
+          menu,
+          value: () => _edit(apartment),
+          icon: Icons.edit_outlined,
+          label: 'Править',
+        ),
+        appMenuItem(
+          menu,
+          value: () => _delete(apartment),
+          icon: Icons.delete_outline,
+          label: 'Удалить',
+          destructive: true,
+        ),
+      ],
+    );
+
     return AppSheet(
       title: houseTitle(apartment),
+      iosAction: menu,
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -184,25 +206,7 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
                 ),
               ),
             ),
-            PopupMenuButton<VoidCallback>(
-              tooltip: 'Действия с квартирой',
-              onSelected: (action) => action(),
-              itemBuilder: (menu) => [
-                appMenuItem(
-                  menu,
-                  value: () => _edit(apartment),
-                  icon: Icons.edit_outlined,
-                  label: 'Править',
-                ),
-                appMenuItem(
-                  menu,
-                  value: () => _delete(apartment),
-                  icon: Icons.delete_outline,
-                  label: 'Удалить',
-                  destructive: true,
-                ),
-              ],
-            ),
+            if (!isIos) menu,
           ],
         ),
         RefusalSwitch(
@@ -285,24 +289,30 @@ class _LanguageRow extends StatelessWidget {
       padding: EdgeInsets.zero,
       children: [
         PopupMenuButton<HouseLanguage>(
-          tooltip: 'Язык',
+          // Подсказка читалась бы вторым «Язык»: подпись задана ниже.
+          tooltip: '',
           initialValue: value,
           onSelected: onChanged,
           itemBuilder: (_) => [
             for (final language in HouseLanguage.values)
               PopupMenuItem(value: language, child: Text(language.displayName)),
           ],
-          child: ListTile(
-            // Wrap: при крупном шрифте значение уходит на вторую строку.
-            title: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              children: [
-                const Text('Язык'),
-                Text(value.displayName, style: TextStyle(color: muted)),
-              ],
+          child: Semantics(
+            button: true,
+            label: 'Язык, ${value.displayName}',
+            excludeSemantics: true,
+            child: ListTile(
+              // Wrap: при крупном шрифте значение уходит на вторую строку.
+              title: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  const Text('Язык'),
+                  Text(value.displayName, style: TextStyle(color: muted)),
+                ],
+              ),
+              trailing: Icon(Icons.unfold_more, color: muted),
             ),
-            trailing: Icon(Icons.unfold_more, color: muted),
           ),
         ),
       ],

@@ -81,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const LargeTitle('Настройки'),
+                  const LargeTitle('Настройки', toolbar: false),
                   const SectionHeader('Служение'),
                   RowGroup(
                     children: [

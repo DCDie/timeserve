@@ -130,6 +130,19 @@ void main() {
 
     await tester.tap(find.text('Записать'));
     await tester.pumpAndSettle();
+    // Лист серый: белые строки на нём видны.
+    final glass = tester.widget<GlassBackground>(
+      find
+          .ancestor(
+            of: find.text('Часы'),
+            matching: find.byType(GlassBackground),
+          )
+          .first,
+    );
+    final card = Theme.of(
+      tester.element(find.text('Часы')),
+    ).colorScheme.surfaceContainer;
+    expect(glass.tint!.withValues(alpha: 1), isNot(card));
     await tester.tap(find.text('Часы'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Плюс час'));
@@ -208,6 +221,15 @@ void main() {
     iosTest('$name: крупный заголовок, 320 pt и текст 200%', (tester) async {
       await pump(tester, screen, width: 320, textScale: 2);
       expect(find.byType(LargeTitle), findsOneWidget);
+      // Без кнопок в шапке над заголовком нет пустой строки.
+      if (name != 'Главное') {
+        expect(tester.getTopLeft(find.byType(LargeTitle)).dy, 0);
+        final text = find.descendant(
+          of: find.byType(LargeTitle),
+          matching: find.text(name),
+        );
+        expect(tester.getTopLeft(text).dy, lessThan(20));
+      }
       final scroll = find.byType(Scrollable).first;
       for (var i = 0; i < 8; i++) {
         await tester.drag(scroll, const Offset(0, -500));

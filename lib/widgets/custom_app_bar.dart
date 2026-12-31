@@ -56,7 +56,10 @@ class AppBackButton extends StatelessWidget {
 class LargeTitle extends StatelessWidget {
   final String title;
 
-  const LargeTitle(this.title, {super.key});
+  /// false — в шапке нет кнопок: заголовок встаёт сразу под строкой состояния.
+  final bool toolbar;
+
+  const LargeTitle(this.title, {super.key, this.toolbar = true});
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +67,9 @@ class LargeTitle extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        MediaQuery.paddingOf(context).top,
+        toolbar
+            ? MediaQuery.paddingOf(context).top
+            : MediaQuery.viewPaddingOf(context).top + 4,
         16,
         8,
       ),

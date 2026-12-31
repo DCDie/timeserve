@@ -128,6 +128,8 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
       );
     }
     return GlassBackground(
+      // Без подкраски белый текст тёмной темы теряется на светлой карте.
+      tint: Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
       child: TextButton.icon(
         style: TextButton.styleFrom(
           minimumSize: const Size(44, 50),

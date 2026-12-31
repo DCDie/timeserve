@@ -312,10 +312,14 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                         style: Theme.of(context).textTheme.labelSmall!,
                         // flutter_map ещё на старом material: цвет темы
                         // до него не доходит.
-                        child: SimpleAttributionWidget(
-                          backgroundColor: colors.surface,
-                          source: const Text('OpenStreetMap contributors'),
-                          alignment: Alignment.bottomLeft,
+                        // iOS: скругление карты срезало начало подписи.
+                        child: Padding(
+                          padding: EdgeInsets.only(left: isIos ? 20 : 0),
+                          child: SimpleAttributionWidget(
+                            backgroundColor: colors.surface,
+                            source: const Text('OpenStreetMap contributors'),
+                            alignment: Alignment.bottomLeft,
+                          ),
                         ),
                       ),
                     ),

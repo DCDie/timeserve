@@ -232,6 +232,10 @@ void main() {
     expect(find.byType(LargeTitle), findsOneWidget);
     expect(find.text('Без значка — без отметки'), findsOneWidget);
     await tap(tester, find.bySemanticsLabel('Квартира 1: без отметки'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Язык, Русский')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
     await tap(tester, find.text('Язык'));
     await tap(tester, find.text('Румынский').last);
     expect(
