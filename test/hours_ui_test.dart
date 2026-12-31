@@ -283,6 +283,17 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Служение 2:00 · ДХД 1:00'), findsOneWidget);
+    // Число в центре клетки и с часами, и без них.
+    for (final day in ['1', '10']) {
+      final cell = find.ancestor(
+        of: find.text(day),
+        matching: find.byType(InkWell),
+      );
+      expect(
+        tester.getCenter(find.text(day)).dy,
+        closeTo(tester.getCenter(cell.first).dy, 0.5),
+      );
+    }
   });
 
   testWidgets('у каждого партнёра своя кнопка звонка', (tester) async {

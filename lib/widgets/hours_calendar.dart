@@ -113,6 +113,8 @@ class HoursCalendar extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Строка как под числом: число ровно в центре клетки.
+                      Text('', textScaler: gridScaler, style: small),
                       Text(
                         '${day.day}',
                         textScaler: gridScaler,
@@ -138,8 +140,8 @@ class HoursCalendar extends StatelessWidget {
                 ),
                 if (dayCredit > 0)
                   Positioned(
-                    top: 4,
-                    right: 4,
+                    top: 14,
+                    right: 8,
                     child: dot(
                       selected ? colors.onPrimary : colors.successText,
                     ),
@@ -209,7 +211,7 @@ class HoursCalendar extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 7,
-                  mainAxisExtent: gridScaler.scale(40) + 12,
+                  mainAxisExtent: gridScaler.scale(52) + 4,
                 ),
                 itemCount: days.length,
                 itemBuilder: (context, index) => cell(days[index]),
