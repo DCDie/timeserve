@@ -298,6 +298,7 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                     subtitle: record.notes == null || record.notes!.isEmpty
                         ? null
                         : Text(record.notes!, style: theme.textTheme.bodyLarge),
+                    trailing: const Icon(Icons.edit_outlined),
                     onTap: () => showTalkRecordSheet(
                       context,
                       visit: visit,

@@ -14,8 +14,8 @@ import '../../widgets/custom_app_bar.dart';
 import '../../utils/photo_storage.dart';
 import '../../utils/status_colors.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/save_bar.dart';
 import '../../widgets/unsaved_changes_guard.dart';
-import 'form_with_save_button.dart';
 import 'select_house_location_screen.dart';
 import 'territory_common.dart';
 
@@ -553,146 +553,35 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
               ),
           ],
         ),
+        bottomNavigationBar: SaveBar(onSave: _save),
         body: ContentWidth(
           child: Form(
             key: _formKey,
-            child: FormWithSaveButton(
-              onSave: _save,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                // Не ListView: он не проверил бы поля, ушедшие за экран.
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Участок ${widget.territoryFieldNumber}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    if (widget.house?.parentHouseId == null) ...[
-                      DropdownButtonFormField<HouseUnitType>(
-                        isExpanded: true,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                        initialValue: _unitType,
-                        decoration: InputDecoration(
-                          labelText: 'Тип',
-                          helperText: locked
-                              ? 'У дома с квартирами тип поменять нельзя: '
-                                    'до квартир будет не добраться'
-                              : null,
-                          helperMaxLines: 6,
-                        ),
-                        items: HouseUnitType.values
-                            .map(
-                              (value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(value.displayName),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: locked
-                            ? null
-                            : (value) {
-                                if (value == null) return;
-                                setState(() => _unitType = value);
-                              },
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _labelController,
-                      decoration: InputDecoration(
-                        labelText: 'Метка',
-                        helperText: 'Например: дом 12 или кв. 34',
-                        helperMaxLines: 3,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        prefixIcon: const Icon(Icons.home_outlined),
-                        errorMaxLines: 3,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Введите метку дома/квартиры';
-                        }
-                        return _duplicateError(value.trim());
-                      },
-                    ),
-                    if (_showRangeFields) ...[
-                      const SizedBox(height: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Квартиры в доме (необязательно)',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Если указать диапазон, квартиры будут созданы автоматически.',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.mutedText,
-                                ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _rangeFromController,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: InputDecoration(
-                                    labelText: 'Кв. от',
-                                    errorMaxLines: 4,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  validator: _validateRangeField,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _rangeToController,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: InputDecoration(
-                                    labelText: 'Кв. до',
-                                    errorMaxLines: 4,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  validator: _validateRangeField,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<HouseLanguage>(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              // Не ListView: он не проверил бы поля, ушедшие за экран.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Участок ${widget.territoryFieldNumber}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  if (widget.house?.parentHouseId == null) ...[
+                    DropdownButtonFormField<HouseUnitType>(
                       isExpanded: true,
                       style: Theme.of(context).textTheme.bodyLarge,
-                      initialValue: _language,
+                      initialValue: _unitType,
                       decoration: InputDecoration(
-                        labelText: 'Язык',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        labelText: 'Тип',
+                        helperText: locked
+                            ? 'У дома с квартирами тип поменять нельзя: '
+                                  'до квартир будет не добраться'
+                            : null,
+                        helperMaxLines: 6,
                       ),
-                      items: HouseLanguage.values
+                      items: HouseUnitType.values
                           .map(
                             (value) => DropdownMenuItem(
                               value: value,
@@ -700,128 +589,233 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                             ),
                           )
                           .toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() {
-                          _language = value;
-                        });
-                      },
+                      onChanged: locked
+                          ? null
+                          : (value) {
+                              if (value == null) return;
+                              setState(() => _unitType = value);
+                            },
                     ),
-                    const SizedBox(height: 8),
-                    SwitchListTile(
-                      value: _isHardRefusal,
-                      onChanged: (value) {
-                        setState(() {
-                          _isHardRefusal = value;
-                        });
-                      },
-                      title: const Text('Ярый отказ'),
+                    const SizedBox(height: 16),
+                  ],
+                  TextFormField(
+                    controller: _labelController,
+                    decoration: InputDecoration(
+                      labelText: 'Метка',
+                      helperText: 'Например: дом 12 или кв. 34',
+                      helperMaxLines: 3,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      prefixIcon: const Icon(Icons.home_outlined),
+                      errorMaxLines: 3,
                     ),
-                    const SizedBox(height: 8),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Введите метку дома/квартиры';
+                      }
+                      return _duplicateError(value.trim());
+                    },
+                  ),
+                  if (_showRangeFields) ...[
+                    const SizedBox(height: 16),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Геометка',
+                          'Квартиры в доме (необязательно)',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Если указать диапазон, квартиры будут созданы автоматически.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.mutedText,
+                              ),
+                        ),
                         const SizedBox(height: 12),
-                        _buildPreviewMap(),
-                        const SizedBox(height: 12),
-                        Text(coordinatesText),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: _openMapSelector,
-                              icon: const Icon(Icons.map_outlined),
-                              label: const Text('Выбрать на карте'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _isLoadingLocation
-                                  ? null
-                                  : _setCurrentLocation,
-                              icon: _isLoadingLocation
-                                  ? const SizedBox.square(
-                                      dimension: 24,
-                                      child: LoadingIndicator(),
-                                    )
-                                  : const Icon(Icons.my_location),
-                              label: const Text('Текущая геолокация'),
-                            ),
-                            if (_latitude != null && _longitude != null)
-                              OutlinedButton.icon(
-                                onPressed: _openRoute,
-                                icon: const Icon(Icons.directions_outlined),
-                                label: const Text('Маршрут'),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _rangeFromController,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                decoration: InputDecoration(
+                                  labelText: 'Кв. от',
+                                  errorMaxLines: 4,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                validator: _validateRangeField,
                               ),
-                            if (_latitude != null && _longitude != null)
-                              TextButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    _latitude = null;
-                                    _longitude = null;
-                                  });
-                                },
-                                icon: const Icon(Icons.clear),
-                                label: const Text('Очистить'),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _rangeToController,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                decoration: InputDecoration(
+                                  labelText: 'Кв. до',
+                                  errorMaxLines: 4,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                validator: _validateRangeField,
                               ),
+                            ),
                           ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Фотографии',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Фотографии хранятся только на вашем устройстве.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: _showImageSourceDialog,
-                          icon: const Icon(Icons.add_photo_alternate),
-                          label: const Text('Добавить фото'),
-                        ),
-                        if (_photoPaths.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: List.generate(_photoPaths.length, (
-                              index,
-                            ) {
-                              return PhotoThumbnail(
-                                _photoPaths[index],
-                                onRemove: () => _removePhoto(index),
-                              );
-                            }),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _notesController,
-                      decoration: InputDecoration(
-                        labelText: 'Примечание',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignLabelWithHint: true,
-                      ),
-                      maxLines: 5,
-                    ),
                   ],
-                ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<HouseLanguage>(
+                    isExpanded: true,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                    initialValue: _language,
+                    decoration: InputDecoration(
+                      labelText: 'Язык',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    items: HouseLanguage.values
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value.displayName),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _language = value;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    value: _isHardRefusal,
+                    onChanged: (value) {
+                      setState(() {
+                        _isHardRefusal = value;
+                      });
+                    },
+                    title: const Text('Ярый отказ'),
+                  ),
+                  const SizedBox(height: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Геометка',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildPreviewMap(),
+                      const SizedBox(height: 12),
+                      Text(coordinatesText),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _openMapSelector,
+                            icon: const Icon(Icons.map_outlined),
+                            label: const Text('Выбрать на карте'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _isLoadingLocation
+                                ? null
+                                : _setCurrentLocation,
+                            icon: _isLoadingLocation
+                                ? const SizedBox.square(
+                                    dimension: 24,
+                                    child: LoadingIndicator(),
+                                  )
+                                : const Icon(Icons.my_location),
+                            label: const Text('Текущая геолокация'),
+                          ),
+                          if (_latitude != null && _longitude != null)
+                            OutlinedButton.icon(
+                              onPressed: _openRoute,
+                              icon: const Icon(Icons.directions_outlined),
+                              label: const Text('Маршрут'),
+                            ),
+                          if (_latitude != null && _longitude != null)
+                            TextButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _latitude = null;
+                                  _longitude = null;
+                                });
+                              },
+                              icon: const Icon(Icons.clear),
+                              label: const Text('Очистить'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Фотографии',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Фотографии хранятся только на вашем устройстве.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _showImageSourceDialog,
+                        icon: const Icon(Icons.add_photo_alternate),
+                        label: const Text('Добавить фото'),
+                      ),
+                      if (_photoPaths.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: List.generate(_photoPaths.length, (index) {
+                            return PhotoThumbnail(
+                              _photoPaths[index],
+                              onRemove: () => _removePhoto(index),
+                            );
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _notesController,
+                    decoration: InputDecoration(
+                      labelText: 'Примечание',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      alignLabelWithHint: true,
+                    ),
+                    maxLines: 5,
+                  ),
+                ],
               ),
             ),
           ),

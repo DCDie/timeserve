@@ -265,6 +265,24 @@ void main() {
     );
   });
 
+  uiTest('a snack bar does not cover the save button', (tester) async {
+    await pumpApp(tester, EditTerritoryScreen(territory: territory()));
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Form)),
+    ).showSnackBar(const SnackBar(content: Text('Дом удалён')));
+    await tester.pumpAndSettle();
+    final snackBar = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.byType(Material),
+    );
+    expect(
+      tester
+          .getRect(snackBar.first)
+          .overlaps(tester.getRect(find.byType(FilledButton))),
+      isFalse,
+    );
+  });
+
   uiTest('deleting a record can be undone, last date follows', (tester) async {
     await pumpApp(
       tester,

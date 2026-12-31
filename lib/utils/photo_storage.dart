@@ -118,6 +118,7 @@ class PhotoThumbnail extends StatelessWidget {
     return Stack(
       children: [
         Semantics(
+          container: true,
           label: onTap == null ? 'Фото' : 'Открыть фото',
           button: onTap != null,
           child: GestureDetector(

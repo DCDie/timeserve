@@ -7,8 +7,8 @@ import '../../models/territory.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../utils/photo_storage.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/save_bar.dart';
 import '../../widgets/unsaved_changes_guard.dart';
-import 'form_with_save_button.dart';
 import 'territory_common.dart';
 import 'territory_detail_screen.dart';
 
@@ -169,123 +169,121 @@ class _EditTerritoryScreenState extends State<EditTerritoryScreen> {
               ),
           ],
         ),
+        bottomNavigationBar: SaveBar(onSave: twin == null ? _save : null),
         body: ContentWidth(
           child: Form(
             key: _formKey,
-            child: FormWithSaveButton(
-              onSave: twin == null ? _save : null,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                // Не ListView: он не проверил бы поля, ушедшие за экран.
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Field number
-                    TextFormField(
-                      controller: _fieldNumberController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: 'Номер участка',
-                        prefixIcon: const Icon(Icons.numbers),
-                        errorText: twin == null
-                            ? null
-                            : 'Участок ${twin.fieldNumber} уже есть',
-                        errorMaxLines: 3,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      keyboardType: TextInputType.text,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Введите номер участка';
-                        }
-                        return null;
-                      },
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              // Не ListView: он не проверил бы поля, ушедшие за экран.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Field number
+                  TextFormField(
+                    controller: _fieldNumberController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Номер участка',
+                      prefixIcon: const Icon(Icons.numbers),
+                      errorText: twin == null
+                          ? null
+                          : 'Участок ${twin.fieldNumber} уже есть',
+                      errorMaxLines: 3,
                     ),
-                    if (twin != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  TerritoryDetailScreen(territory: twin),
-                            ),
-                          ),
-                          child: const Text('Открыть'),
-                        ),
-                      ),
-                    const SizedBox(height: 16),
-
-                    // Postal code
-                    TextFormField(
-                      controller: _postalCodeController,
-                      decoration: InputDecoration(
-                        labelText: 'Индекс',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        prefixIcon: const Icon(Icons.location_on),
-                      ),
-                      textInputAction: TextInputAction.next,
-                      keyboardType: TextInputType.text,
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Photos section
-                    Text(
-                      'Фотографии',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Фото хранятся только на этом телефоне'),
-                    const SizedBox(height: 8),
+                    textInputAction: TextInputAction.next,
+                    keyboardType: TextInputType.text,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Введите номер участка';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (twin != null)
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: _showImageSourceDialog,
-                        icon: const Icon(Icons.add_photo_alternate),
-                        label: const Text('Добавить фото'),
-                      ),
-                    ),
-                    if (_photoPaths.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: List.generate(_photoPaths.length, (index) {
-                          return PhotoThumbnail(
-                            _photoPaths[index],
-                            onRemove: () => _removePhoto(index),
-                          );
-                        }),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-
-                    // Notes section
-                    Text(
-                      'Примечание',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Notes
-                    TextFormField(
-                      controller: _notesController,
-                      decoration: InputDecoration(
-                        labelText: 'Введите примечание',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                      child: TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                TerritoryDetailScreen(territory: twin),
+                          ),
                         ),
-                        alignLabelWithHint: true,
+                        child: const Text('Открыть'),
                       ),
-                      textInputAction: TextInputAction.newline,
-                      keyboardType: TextInputType.multiline,
-                      maxLines: 6,
+                    ),
+                  const SizedBox(height: 16),
+
+                  // Postal code
+                  TextFormField(
+                    controller: _postalCodeController,
+                    decoration: InputDecoration(
+                      labelText: 'Индекс',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      prefixIcon: const Icon(Icons.location_on),
+                    ),
+                    textInputAction: TextInputAction.next,
+                    keyboardType: TextInputType.text,
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Photos section
+                  Text(
+                    'Фотографии',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Фото хранятся только на этом телефоне'),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _showImageSourceDialog,
+                      icon: const Icon(Icons.add_photo_alternate),
+                      label: const Text('Добавить фото'),
+                    ),
+                  ),
+                  if (_photoPaths.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: List.generate(_photoPaths.length, (index) {
+                        return PhotoThumbnail(
+                          _photoPaths[index],
+                          onRemove: () => _removePhoto(index),
+                        );
+                      }),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 24),
+
+                  // Notes section
+                  Text(
+                    'Примечание',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Notes
+                  TextFormField(
+                    controller: _notesController,
+                    decoration: InputDecoration(
+                      labelText: 'Введите примечание',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      alignLabelWithHint: true,
+                    ),
+                    textInputAction: TextInputAction.newline,
+                    keyboardType: TextInputType.multiline,
+                    maxLines: 6,
+                  ),
+                ],
               ),
             ),
           ),

@@ -4,10 +4,10 @@ import 'package:provider/provider.dart';
 import '../../models/visit.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
-import '../../widgets/app_sheet.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/date_chips.dart';
+import '../../widgets/save_bar.dart';
 import '../../widgets/status_label.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 import 'visit_common.dart';
@@ -143,31 +143,7 @@ class _AddVisitScreenState extends State<AddVisitScreen> {
             onPressed: () => Navigator.maybePop(context),
           ),
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              8,
-              16,
-              16 + MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            // Та же ширина, что у ContentWidth, но без растяжения по высоте.
-            child: Align(
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 700),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: largeButtonStyle,
-                    onPressed: _save,
-                    child: const Text('Сохранить'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        bottomNavigationBar: SaveBar(onSave: _save),
         body: ContentWidth(
           child: Form(
             key: _formKey,

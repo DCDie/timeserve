@@ -271,6 +271,7 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                           subtitle: (record.notes ?? '').isEmpty
                               ? null
                               : Text(record.notes!),
+                          trailing: const Icon(Icons.edit_outlined),
                           onTap: () => showTerritoryRecordSheet(
                             context,
                             territoryId: territory.id,

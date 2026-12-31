@@ -32,7 +32,8 @@ class RowGroup extends StatelessWidget {
                 top: i == 0 ? outer : inner,
                 bottom: i == children.length - 1 ? outer : inner,
               ),
-              child: children[i],
+              // Иначе экранный диктор сливает строку с соседями в одну кнопку.
+              child: Semantics(container: true, child: children[i]),
             ),
         ],
       ),

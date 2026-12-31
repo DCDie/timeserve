@@ -458,39 +458,42 @@ class _QuickActionTile extends StatelessWidget {
         : colors.surfaceContainerHighest;
     final fg = active ? colors.onSecondaryContainer : colors.onSurfaceVariant;
 
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      child: Material(
+        color: bg,
         borderRadius: BorderRadius.circular(12),
-        onTap: isLoading ? null : onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 16, onClear == null ? 12 : 0, 16),
-          child: Row(
-            children: [
-              if (isLoading)
-                SizedBox.square(
-                  dimension: 24,
-                  child: LoadingIndicator(color: fg),
-                )
-              else
-                Icon(icon, color: fg),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(label, style: TextStyle(color: fg)),
-              ),
-              if (onClear != null)
-                IconButton(
-                  tooltip: 'Очистить',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  padding: EdgeInsets.zero,
-                  onPressed: onClear,
-                  icon: Icon(Icons.close, size: 18, color: fg),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: isLoading ? null : onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, 16, onClear == null ? 12 : 0, 16),
+            child: Row(
+              children: [
+                if (isLoading)
+                  SizedBox.square(
+                    dimension: 24,
+                    child: LoadingIndicator(color: fg),
+                  )
+                else
+                  Icon(icon, color: fg),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(label, style: TextStyle(color: fg)),
                 ),
-            ],
+                if (onClear != null)
+                  IconButton(
+                    tooltip: 'Очистить',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: onClear,
+                    icon: Icon(Icons.close, size: 18, color: fg),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
