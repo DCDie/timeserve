@@ -146,13 +146,17 @@ void main() {
       () async => tester.binding.handlePopRoute(),
       () => tester.tapAt(const Offset(10, 10)),
       () => tester.drag(find.text('Часы'), const Offset(0, 200)),
+      // Бросок короче половины листа закрывает его одной скоростью.
+      () => tester.fling(find.text('Часы'), const Offset(0, 60), 2000),
     ]) {
+      final top = tester.getTopLeft(find.text('тело'));
       await leave();
       await tester.pumpAndSettle();
       expect(find.text('Выйти без сохранения?'), findsOneWidget);
       await tester.tap(find.text('Остаться'));
       await tester.pumpAndSettle();
-      expect(find.text('тело'), findsOneWidget);
+      // Лист на месте, а не застрял на полпути.
+      expect(tester.getTopLeft(find.text('тело')), top);
     }
   });
 

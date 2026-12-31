@@ -741,12 +741,9 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                                   ? null
                                   : _setCurrentLocation,
                               icon: _isLoadingLocation
-                                  ? const SizedBox(
-                                      height: 16,
-                                      width: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
+                                  ? const SizedBox.square(
+                                      dimension: 24,
+                                      child: LoadingIndicator(),
                                     )
                                   : const Icon(Icons.my_location),
                               label: const Text('Текущая геолокация'),

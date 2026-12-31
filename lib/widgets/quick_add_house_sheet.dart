@@ -444,10 +444,9 @@ class _QuickActionTile extends StatelessWidget {
           child: Row(
             children: [
               if (isLoading)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                SizedBox.square(
+                  dimension: 24,
+                  child: LoadingIndicator(color: fg),
                 )
               else
                 Icon(icon, color: fg),

@@ -110,15 +110,87 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _screens[_currentIndex],
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const UpdateBar(),
+    final media = MediaQuery.of(context);
+    final wide = media.size.width >= 600;
+    // Под клавиатурой нижних панелей не видно: без них экран поджимается ровно
+    // по ней.
+    final keyboard = media.viewInsets.bottom > 0;
+    // Не Scaffold: сообщения внизу показывал бы он, поверх кнопки экрана.
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              if (wide)
+                AppNavigationRail(
+                  currentIndex: _currentIndex,
+                  onSelected: changeTab,
+                ),
+              // Ключ сохраняет состояние вкладки при переходе через 600.
+              Expanded(
+                key: const ValueKey('screen'),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: wide,
+                  removeBottom: !wide,
+                  child: _screens[_currentIndex],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Visibility(
+          visible: !keyboard,
+          maintainState: true,
+          child: MediaQuery.removePadding(
+            context: context,
+            removeBottom: !wide,
+            child: const UpdateBar(),
+          ),
+        ),
+        if (!wide && !keyboard)
           AppNavigationBar(currentIndex: _currentIndex, onSelected: changeTab),
-        ],
-      ),
+      ],
+    );
+  }
+}
+
+const _tabs = [
+  ('Статистика', Icons.bar_chart_outlined, Icons.bar_chart),
+  ('Посещения', Icons.group_outlined, Icons.group),
+  ('Главное', Icons.schedule_outlined, Icons.schedule),
+  ('Участки', Icons.map_outlined, Icons.map),
+  ('Настройки', Icons.settings_outlined, Icons.settings),
+];
+
+/// Те же пять разделов слева, для ширины от 600.
+class AppNavigationRail extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  const AppNavigationRail({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationRail(
+      selectedIndex: currentIndex,
+      onDestinationSelected: onSelected,
+      labelType: NavigationRailLabelType.all,
+      minWidth: 96,
+      // На низком экране пять разделов прокручиваются.
+      scrollable: true,
+      destinations: [
+        for (final (label, icon, selectedIcon) in _tabs)
+          NavigationRailDestination(
+            icon: Icon(icon),
+            selectedIcon: Icon(selectedIcon),
+            label: Text(label),
+          ),
+      ],
     );
   }
 }
@@ -133,20 +205,9 @@ class AppNavigationBar extends StatelessWidget {
     required this.onSelected,
   });
 
-  static const _tabs = [
-    ('Статистика', Icons.bar_chart_outlined, Icons.bar_chart),
-    ('Посещения', Icons.group_outlined, Icons.group),
-    ('Главное', Icons.schedule_outlined, Icons.schedule),
-    ('Участки', Icons.map_outlined, Icons.map),
-    ('Настройки', Icons.settings_outlined, Icons.settings),
-  ];
-
   /// Крупный шрифт растёт до 1.3, но не дальше, чем самая длинная подпись
   /// помещается в свою пятую часть панели: иначе слово рвётся посередине.
-  double _maxLabelScale(BuildContext context) {
-    final style = DefaultTextStyle.of(context).style.merge(
-      Theme.of(context).navigationBarTheme.labelTextStyle?.resolve({}),
-    );
+  double _maxLabelScale(BuildContext context, TextStyle style) {
     var widest = 1.0;
     for (final (label, _, _) in _tabs) {
       final painter = TextPainter(
@@ -165,9 +226,20 @@ class AppNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    // Без разрядки все пять подписей входят в 320 px.
+    final style = theme.textTheme.labelMedium!.copyWith(letterSpacing: 0);
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: _maxLabelScale(context),
+      maxScaleFactor: _maxLabelScale(context, style),
       child: NavigationBar(
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => style.copyWith(
+            color: states.contains(WidgetState.selected)
+                ? colors.onSurface
+                : colors.onSurfaceVariant,
+          ),
+        ),
         selectedIndex: currentIndex,
         onDestinationSelected: onSelected,
         destinations: [

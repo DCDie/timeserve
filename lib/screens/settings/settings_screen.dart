@@ -217,9 +217,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ] else ...[
             Row(
               children: [
-                const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                // Подтверждение в Telegram может идти долго.
+                SizedBox.square(
+                  dimension: 24,
+                  child: auth.state == StandLoginState.waiting
+                      ? const CircularProgressIndicator(strokeWidth: 2)
+                      : const LoadingIndicator(),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

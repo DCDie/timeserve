@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
@@ -113,6 +114,8 @@ void main() async {
   );
 }
 
+const _expressive = StyleVariant.material3Expressive;
+
 ThemeData buildAppTheme(Brightness brightness) {
   final colorScheme = ColorScheme.fromSeed(
     seedColor: const Color(0xFF2196F3),
@@ -121,6 +124,18 @@ ThemeData buildAppTheme(Brightness brightness) {
   return ThemeData(
     colorScheme: colorScheme,
     useMaterial3: true,
+    typography: Typography.material2025(
+      platform: defaultTargetPlatform,
+      colorScheme: colorScheme,
+    ),
+    // Material 3 Expressive пока включается по одному компоненту.
+    filledButtonTheme: const FilledButtonThemeData(variant: _expressive),
+    outlinedButtonTheme: const OutlinedButtonThemeData(variant: _expressive),
+    textButtonTheme: const TextButtonThemeData(variant: _expressive),
+    iconButtonTheme: const IconButtonThemeData(variant: _expressive),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      variant: _expressive,
+    ),
     appBarTheme: AppBarTheme(
       centerTitle: false,
       toolbarHeight: 64,
@@ -138,29 +153,11 @@ ThemeData buildAppTheme(Brightness brightness) {
       margin: const EdgeInsets.symmetric(vertical: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
-    // Остального (кнопки, FAB, лист, диалог, вкладки, переключатель,
-    // разделители) здесь нет: значения Material 3 по умолчанию совпадают с макетом.
+    // Остального (лист, диалог, вкладки, переключатель, разделители) здесь нет: значения Material 3 по умолчанию совпадают с макетом.
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(elevation: 0),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      height: 80,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => TextStyle(
-          fontSize: 12,
-          height: 16 / 12,
-          fontWeight: FontWeight.w500,
-          // Без разрядки все пять подписей входят в 320 px.
-          letterSpacing: 0,
-          color: states.contains(WidgetState.selected)
-              ? colorScheme.onSurface
-              : colorScheme.onSurfaceVariant,
-        ),
-      ),
-    ),
+    navigationBarTheme: const NavigationBarThemeData(height: 64),
     chipTheme: const ChipThemeData(showCheckmark: false),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     listTileTheme: const ListTileThemeData(
@@ -258,9 +255,7 @@ class StorageInitializationErrorApp extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     error.userTitle,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.headlineSmallEmphasized,
                   ),
                   const SizedBox(height: 12),
                   Text(

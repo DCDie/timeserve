@@ -171,7 +171,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             Text(
                               time(goal == null ? regular + credit : inNorm),
                               textAlign: TextAlign.center,
-                              style: theme.textTheme.displaySmall,
+                              style: theme.textTheme.displaySmallEmphasized,
                             ),
                             Text(
                               goal == null

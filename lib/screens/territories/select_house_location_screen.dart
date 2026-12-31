@@ -199,10 +199,9 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
             child: FloatingActionButton.extended(
               onPressed: _isLoadingLocation ? null : _pickCurrentLocation,
               icon: _isLoadingLocation
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? const SizedBox.square(
+                      dimension: 24,
+                      child: LoadingIndicator(),
                     )
                   : const Icon(Icons.my_location),
               label: const Text('Текущая'),

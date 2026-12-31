@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:e_stand_assistant/main.dart';
+import 'package:e_stand_assistant/models/territory.dart';
+import 'package:e_stand_assistant/providers/hours_provider.dart';
+import 'package:e_stand_assistant/providers/settings_provider.dart';
+import 'package:e_stand_assistant/providers/stand_auth_provider.dart';
+import 'package:e_stand_assistant/providers/stand_bookings_provider.dart';
+import 'package:e_stand_assistant/providers/territories_provider.dart';
+import 'package:e_stand_assistant/providers/territory_houses_provider.dart';
+import 'package:e_stand_assistant/providers/territory_records_provider.dart';
+import 'package:e_stand_assistant/providers/visit_records_provider.dart';
+import 'package:e_stand_assistant/providers/visits_provider.dart';
+import 'package:e_stand_assistant/screens/home/home_screen.dart';
+import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:e_stand_assistant/widgets/undo_snack_bar.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+  late Directory dir;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('home_layout_');
+    await initializeDateFormatting('ru');
+  });
+
+  tearDown(() async => dir.delete(recursive: true));
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Future<void> pumpHome(WidgetTester tester, Size size) async {
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late StorageService storage;
+    await tester.runAsync(() async {
+      storage = StorageService(hiveDirectoryPathOverride: dir.path);
+      await storage.init();
+      await storage.addTerritory(Territory(id: 't', fieldNumber: '12'));
+    });
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider(create: (_) => HoursProvider(storage)),
+          ChangeNotifierProvider(create: (_) => VisitsProvider(storage)),
+          ChangeNotifierProvider(create: (_) => SettingsProvider(storage)),
+          ChangeNotifierProvider(create: (_) => TerritoriesProvider(storage)),
+          ChangeNotifierProvider(
+            create: (_) => TerritoryHousesProvider(storage),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => TerritoryRecordsProvider(storage),
+          ),
+          ChangeNotifierProvider(create: (_) => VisitRecordsProvider(storage)),
+          ChangeNotifierProvider(create: (_) => StandBookingsProvider()),
+          ChangeNotifierProvider(
+            create: (c) => StandAuthProvider(
+              c.read<SettingsProvider>(),
+              c.read<StandBookingsProvider>(),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const [Locale('ru')],
+          locale: const Locale('ru'),
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  // Закрытие Hive ждёт записи из поддельной зоны теста, поэтому здесь.
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    var closed = false;
+    unawaited(Hive.close().then((_) => closed = true));
+    for (var i = 0; i < 40 && !closed; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(closed, isTrue);
+  }
+
+  testWidgets('от 600 панель слева, вкладка и набранное остаются', (
+    tester,
+  ) async {
+    await pumpHome(tester, const Size(400, 800));
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(tester.getSize(find.byType(NavigationBar)).height, 64);
+    await tester.tap(find.text('Участки'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '12');
+
+    tester.view.physicalSize = const Size(700, 360);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NavigationBar), findsNothing);
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.selectedIndex, 3);
+    expect(rail.destinations, hasLength(5));
+    expect(find.widgetWithText(TextField, '12'), findsOneWidget);
+
+    HomeScreen.changeTab(4);
+    await settle(tester);
+    expect(find.text('Приложение'), findsOneWidget);
+    await close(tester);
+  });
+
+  for (final size in [const Size(400, 800), const Size(900, 600)]) {
+    testWidgets('сообщение с «Отменить» не закрывает кнопку, $size', (
+      tester,
+    ) async {
+      await pumpHome(tester, size);
+      showUndoSnackBar(
+        ScaffoldMessenger.of(tester.element(find.byType(ListView).first)),
+        'Запись удалена',
+        () {},
+      );
+      await tester.pumpAndSettle();
+      final fab = tester.getRect(find.byType(FloatingActionButton));
+      final bar = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(bar.overlaps(fab), isFalse, reason: '$bar / $fab');
+      await tester.pump(const Duration(seconds: 6));
+      await close(tester);
+    });
+  }
+}

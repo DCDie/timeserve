@@ -69,7 +69,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
   Widget _body(BuildContext context, VisitsProvider provider) {
     if (provider.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: LoadingIndicator());
     }
     if (provider.visits.isEmpty) {
       return EmptyState(

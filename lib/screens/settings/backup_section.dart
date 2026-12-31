@@ -42,7 +42,7 @@ class _BackupSectionState extends State<BackupSection> {
         child: AlertDialog(
           content: Row(
             children: [
-              const CircularProgressIndicator(),
+              const LoadingIndicator(),
               const SizedBox(width: 16),
               Expanded(child: Text(label)),
             ],

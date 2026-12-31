@@ -101,7 +101,6 @@ class _UpdateBarState extends State<UpdateBar> with WidgetsBindingObserver {
         color: colors.surfaceContainerHigh,
         child: SafeArea(
           top: false,
-          bottom: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

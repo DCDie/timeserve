@@ -206,7 +206,7 @@ class _HoursScreenState extends State<HoursScreen> {
               child: Text(
                 hours.formattedTimerTime,
                 maxLines: 1,
-                style: theme.textTheme.displayLarge?.copyWith(
+                style: theme.textTheme.displayLargeEmphasized?.copyWith(
                   color: foreground,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -357,7 +357,7 @@ class _HoursScreenState extends State<HoursScreen> {
           return section(const [
             Padding(
               padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: LoadingIndicator()),
             ),
           ]);
         }

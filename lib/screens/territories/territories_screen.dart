@@ -76,7 +76,7 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
       appBar: const CustomAppBar(title: 'Участки'),
       body: ContentWidth(
         child: provider.isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: LoadingIndicator())
             : provider.territories.isEmpty
             ? EmptyState(
                 icon: Icons.map_outlined,
