@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_dialog.dart';
+
 /// Спрашивает перед выходом из формы, если в ней есть несохранённое.
 ///
 /// Перехватывает только `maybePop` (системный «назад», стандартная кнопка в
@@ -20,27 +22,15 @@ class UnsavedChangesGuard extends StatelessWidget {
   });
 
   Future<void> _confirmExit(BuildContext context) async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Выйти без сохранения?'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Остаться'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Выйти',
-              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
+    final leave = await confirmDialog(
+      context,
+      title: 'Выйти без сохранения?',
+      text: message,
+      cancel: 'Остаться',
+      confirm: 'Выйти',
+      destructive: true,
     );
-    if (leave == true && context.mounted) Navigator.pop(context);
+    if (leave && context.mounted) Navigator.pop(context);
   }
 
   @override

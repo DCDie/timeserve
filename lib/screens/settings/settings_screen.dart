@@ -16,6 +16,7 @@ import '../../widgets/undo_snack_bar.dart';
 import '../../widgets/update_bar.dart';
 import 'backup_section.dart';
 import '../../widgets/row_group.dart';
+import '../../widgets/app_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -67,7 +68,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final android = defaultTargetPlatform == TargetPlatform.android;
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Настройки'),
+      extendBodyBehindAppBar: isIos,
+      appBar: const CustomAppBar(title: 'Настройки', largeTitle: true),
       body: ContentWidth(
         child: Consumer<SettingsProvider>(
           builder: (context, settingsProvider, child) {
@@ -79,6 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const LargeTitle('Настройки'),
                   const SectionHeader('Служение'),
                   RowGroup(
                     children: [
@@ -194,7 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bookings = context.watch<StandBookingsProvider>();
     final error =
         auth.error ?? (bookings.sessionExpired ? bookings.error : null);
-    return Padding(
+    final signIn = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,34 +264,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+    return IosCard(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: signIn,
+    );
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Выйти из аккаунта стенда?'),
-        content: const Text(
-          'Чтобы видеть свои записи, нужно будет войти снова.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              'Выйти',
-              style: TextStyle(
-                color: Theme.of(dialogContext).colorScheme.error,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Выйти из аккаунта стенда?',
+      text: 'Чтобы видеть свои записи, нужно будет войти снова.',
+      confirm: 'Выйти',
+      destructive: true,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     context.read<StandAuthProvider>().logout();
     ScaffoldMessenger.of(
       context,
@@ -310,12 +300,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       inMutuallyExclusiveGroup: true,
       checked: isSelected,
       child: ListTile(
-        leading: Icon(
-          isSelected
-              ? Icons.radio_button_checked
-              : Icons.radio_button_unchecked,
-          color: isSelected ? colors.primary : colors.onSurfaceVariant,
-        ),
+        // iOS: галочка справа вместо радиокнопки.
+        leading: isIos
+            ? null
+            : Icon(
+                isSelected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: isSelected ? colors.primary : colors.onSurfaceVariant,
+              ),
+        trailing: isIos && isSelected
+            ? Icon(Icons.check, color: colors.primary)
+            : null,
         title: Text(title),
         subtitle: Text(subtitle),
         onTap: () {

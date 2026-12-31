@@ -105,6 +105,7 @@ class AppSheet extends StatelessWidget {
             child: _titleText(
               theme.textTheme.titleMedium?.copyWith(
                 fontSize: 17,
+                letterSpacing: sfTracking(17),
                 fontWeight: FontWeight.w600,
               ),
               align: TextAlign.center,

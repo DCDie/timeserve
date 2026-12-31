@@ -109,6 +109,7 @@ class AppDialog extends StatelessWidget {
                           title!,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontSize: 17,
+                            letterSpacing: sfTracking(17),
                             fontWeight: FontWeight.w600,
                             color: colors.onSurface,
                           ),
@@ -121,6 +122,7 @@ class AppDialog extends StatelessWidget {
                       child: DefaultTextStyle.merge(
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontSize: 15,
+                          letterSpacing: sfTracking(15),
                           color: colors.onSurface,
                         ),
                         child: content!,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../models/hour_entry.dart';
 import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -14,6 +15,7 @@ import '../../utils/time_formatter.dart';
 import '../home/home_screen.dart';
 import '../../widgets/row_group.dart';
 import '../../widgets/quick_add_hours_sheet.dart';
+import '../../widgets/app_sheet.dart';
 import 'month_sheets.dart';
 import 'service_year_section.dart';
 
@@ -93,7 +95,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       // Без явного leading: экран работает и как вкладка «Статистика»
       // (возвращаться некуда — стрелки нет), и как пушнутый маршрут из
       // «Ещё», где AppBar сам подставит кнопку «назад».
-      appBar: const CustomAppBar(title: 'Статистика'),
+      extendBodyBehindAppBar: isIos,
+      appBar: const CustomAppBar(title: 'Статистика', largeTitle: true),
       body: ContentWidth(
         child: Consumer3<HoursProvider, VisitsProvider, SettingsProvider>(
           builder:
@@ -131,6 +134,69 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 final time = TimeFormatter.formatHoursToTime;
                 final manual = visitsProvider.hasManualStudies(month);
 
+                final header = <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => _changeMonth(-1),
+                          tooltip: 'Предыдущий месяц',
+                          icon: const Icon(Icons.chevron_left),
+                          color: isIos ? theme.colorScheme.primary : null,
+                        ),
+                        Expanded(
+                          child: Text(
+                            _formatMonthLabel(month),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => _changeMonth(1),
+                          tooltip: 'Следующий месяц',
+                          icon: const Icon(Icons.chevron_right),
+                          color: isIos ? theme.colorScheme.primary : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          time(goal == null ? regular + credit : inNorm),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.displaySmallEmphasized,
+                        ),
+                        Text(
+                          goal == null
+                              ? 'всего записано'
+                              : 'из ${time(goal.toDouble())} в норму',
+                          textAlign: TextAlign.center,
+                          style: muted,
+                        ),
+                        if (goal != null) ...[
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: (inNorm / goal).clamp(0.0, 1.0),
+                            semanticsLabel: 'Норма месяца',
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            inNorm >= goal
+                                ? 'Норма выполнена'
+                                : 'Осталось ${time(goal - inNorm)}',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ];
+
                 // Не ListView: всё ниже первого экрана тоже должно читаться
                 // TalkBack и находиться прокруткой.
                 return SingleChildScrollView(
@@ -139,64 +205,18 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              onPressed: () => _changeMonth(-1),
-                              tooltip: 'Предыдущий месяц',
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            Expanded(
-                              child: Text(
-                                _formatMonthLabel(month),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.titleMedium,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () => _changeMonth(1),
-                              tooltip: 'Следующий месяц',
-                              icon: const Icon(Icons.chevron_right),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              time(goal == null ? regular + credit : inNorm),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.displaySmallEmphasized,
-                            ),
-                            Text(
-                              goal == null
-                                  ? 'всего записано'
-                                  : 'из ${time(goal.toDouble())} в норму',
-                              textAlign: TextAlign.center,
-                              style: muted,
-                            ),
-                            if (goal != null) ...[
-                              const SizedBox(height: 8),
-                              LinearProgressIndicator(
-                                value: (inNorm / goal).clamp(0.0, 1.0),
-                                semanticsLabel: 'Норма месяца',
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                inNorm >= goal
-                                    ? 'Норма выполнена'
-                                    : 'Осталось ${time(goal - inNorm)}',
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                      const LargeTitle('Статистика'),
+                      if (isIos)
+                        IosCard(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: header,
+                          ),
+                        )
+                      else
+                        ...header,
+                      if (isIos) const SizedBox(height: 12),
                       RowGroup(
                         children: [
                           _StatRow(
@@ -241,7 +261,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(isIos ? 26 : 12),
                         ),
                         child: Text(
                           report ?? 'За этот месяц отправлять пока нечего',
@@ -252,10 +272,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Builder(
                           builder: (buttonContext) => FilledButton.icon(
+                            style: isIos ? largeButtonStyle : null,
                             onPressed: report == null
                                 ? null
                                 : () => _sendReport(buttonContext, report),
-                            icon: const Icon(Icons.send),
+                            icon: Icon(isIos ? Icons.ios_share : Icons.send),
                             label: const Text('Отправить отчёт'),
                           ),
                         ),
@@ -270,27 +291,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                           padding: const EdgeInsets.all(16),
                           child: Text('Нет записей', style: muted),
                         )
+                      else if (isIos)
+                        RowGroup(
+                          children: [
+                            for (final entry in entries) _entryTile(entry),
+                          ],
+                        )
                       else
-                        for (final entry in entries)
-                          ListTile(
-                            title: Text(
-                              DateFormat(
-                                'd MMMM, EEE',
-                                'ru',
-                              ).format(entry.date),
-                            ),
-                            subtitle: Text(
-                              [
-                                if (entry.hours > 0)
-                                  'Служение ${time(entry.hours)}',
-                                if (entry.creditHours > 0)
-                                  'ДХД ${time(entry.creditHours)}',
-                              ].join(' · '),
-                            ),
-                            trailing: const Icon(Icons.edit_outlined),
-                            onTap: () =>
-                                QuickAddHoursSheet.show(context, entry: entry),
-                          ),
+                        for (final entry in entries) _entryTile(entry),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Padding(
@@ -309,6 +317,24 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               },
         ),
       ),
+    );
+  }
+
+  Widget _entryTile(HourEntry entry) {
+    final time = TimeFormatter.formatHoursToTime;
+    return ListTile(
+      title: Text(DateFormat('d MMMM, EEE', 'ru').format(entry.date)),
+      subtitle: Text(
+        [
+          if (entry.hours > 0) 'Служение ${time(entry.hours)}',
+          if (entry.creditHours > 0) 'ДХД ${time(entry.creditHours)}',
+        ].join(' · '),
+      ),
+      trailing: Icon(
+        isIos ? Icons.chevron_right : Icons.edit_outlined,
+        color: isIos ? Theme.of(context).colorScheme.onSurfaceVariant : null,
+      ),
+      onTap: () => QuickAddHoursSheet.show(context, entry: entry),
     );
   }
 
@@ -378,7 +404,10 @@ class _StatRow extends StatelessWidget {
               width: 24,
               child: onTap == null
                   ? null
-                  : Icon(Icons.edit_outlined, color: colors.onSurfaceVariant),
+                  : Icon(
+                      isIos ? Icons.chevron_right : Icons.edit_outlined,
+                      color: colors.onSurfaceVariant,
+                    ),
             ),
           ],
         ),

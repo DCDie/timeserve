@@ -15,6 +15,7 @@ import '../../providers/territories_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/backup_service.dart';
 import '../../services/storage_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/row_group.dart';
 
 /// Строки «Сохранить копию» и «Загрузить копию» в настройках.
@@ -39,7 +40,7 @@ class _BackupSectionState extends State<BackupSection> {
       barrierDismissible: false,
       builder: (_) => PopScope(
         canPop: false,
-        child: AlertDialog(
+        child: AppDialog(
           content: Row(
             children: [
               const LoadingIndicator(),
@@ -155,7 +156,7 @@ class _BackupSectionState extends State<BackupSection> {
     final service = _service;
     final found = await _busy('Проверяем файл…', () => service.inspect(path));
     if (found == null || !mounted) return;
-    if (await _confirm(found) != true || !mounted) return;
+    if (!await _confirm(found) || !mounted) return;
     final hours = context.read<HoursProvider>();
     final visits = context.read<VisitsProvider>();
     final territories = context.read<TerritoriesProvider>();
@@ -184,14 +185,13 @@ class _BackupSectionState extends State<BackupSection> {
     }
   }
 
-  Future<bool?> _confirm(BackupData data) {
+  Future<bool> _confirm(BackupData data) {
     final date = DateFormat('d MMMM yyyy, HH:mm', 'ru').format(data.createdAt);
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Заменить записи?'),
-        scrollable: true,
-        content: Text(
+    return confirmDialog(
+      context,
+      title: 'Заменить записи?',
+      scrollable: true,
+      text:
           'Копия от $date\n'
           'Записей часов: ${data.hourEntries.length}\n'
           'Посещений: ${data.visits.length}, '
@@ -202,21 +202,8 @@ class _BackupSectionState extends State<BackupSection> {
           '${data.missingPhotos > 0 ? ' (не хватает ${data.missingPhotos})' : ''}'
           '\n\nЗаписи на этом телефоне будут заменены. Перед этим приложение '
           'само сохранит их копию. Вход в стенд и идущий таймер не изменятся.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Отмена'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Заменить',
-              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
+      confirm: 'Заменить',
+      destructive: true,
     );
   }
 

@@ -78,6 +78,7 @@ class LargeTitle extends StatelessWidget {
               fontSize: 34,
               height: 41 / 34,
               fontWeight: FontWeight.w700,
+              letterSpacing: sfTracking(34),
               color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -155,8 +156,10 @@ class _CustomAppBarState extends State<CustomAppBar> {
               foregroundColor: onFill,
               minimumSize: const Size(44, 44),
               shape: const StadiumBorder(),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               textStyle: theme.textTheme.titleMedium?.copyWith(
                 fontSize: 17,
+                letterSpacing: sfTracking(17),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -169,6 +172,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
             style: IconButton.styleFrom(
               foregroundColor: onFill,
               fixedSize: const Size.square(44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             icon: Icon(action.icon),
             onPressed: action.onPressed,
@@ -204,6 +208,14 @@ class _CustomAppBarState extends State<CustomAppBar> {
     final actions = widget.actions ?? const <Widget>[];
     final primary = widget.primaryAction;
     final page = theme.scaffoldBackgroundColor;
+    // Без этого кнопка 48×48 по нажатию растягивает круг стекла в овал.
+    final round = IconButtonThemeData(
+      variant: theme.iconButtonTheme.variant,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
     return AppBar(
       title: widget.largeTitle
           ? AnimatedOpacity(
@@ -215,6 +227,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
       centerTitle: true,
       titleTextStyle: theme.textTheme.titleMedium?.copyWith(
         fontSize: 17,
+        letterSpacing: sfTracking(17),
         fontWeight: FontWeight.w600,
         color: theme.colorScheme.onSurface,
       ),
@@ -251,7 +264,10 @@ class _CustomAppBarState extends State<CustomAppBar> {
               padding: const EdgeInsets.only(left: 16),
               child: Center(
                 child: GlassBackground(
-                  child: SizedBox.square(dimension: 44, child: back),
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: IconButtonTheme(data: round, child: back),
+                  ),
                 ),
               ),
             ),
@@ -271,9 +287,12 @@ class _CustomAppBarState extends State<CustomAppBar> {
                         GlassBackground(
                           child: SizedBox(
                             height: 44,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: actions,
+                            child: IconButtonTheme(
+                              data: round,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: actions,
+                              ),
                             ),
                           ),
                         ),

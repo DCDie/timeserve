@@ -101,3 +101,32 @@ class RowCard extends StatelessWidget {
     );
   }
 }
+
+/// Белая карточка iOS под свободное содержимое (итоги, календарь); на Android —
+/// сам [child], без полей и фона.
+class IosCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets margin;
+  final EdgeInsets padding;
+
+  const IosCard({
+    super.key,
+    required this.child,
+    this.margin = const EdgeInsets.symmetric(horizontal: 16),
+    this.padding = EdgeInsets.zero,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isIos) return child;
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(26),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}

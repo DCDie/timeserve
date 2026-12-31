@@ -207,12 +207,10 @@ void main() {
     final capsule =
         tester.getRect(find.byType(GlassTabBar)).top + glassTabBarHeadroom;
     expect(capsule, 700 - 66 - 34);
-    expect(
-      tester.getRect(find.byType(FloatingActionButton)).bottom,
-      lessThanOrEqualTo(capsule),
-    );
+    // «Записать» на iOS — в шапке, не плавающей кнопкой.
+    expect(find.byType(FloatingActionButton), findsNothing);
     final context = tester.element(find.byType(ListView).first);
-    expect(Theme.of(context).textTheme.bodyLarge!.letterSpacing, 0);
+    expect(Theme.of(context).textTheme.bodyLarge!.letterSpacing, -0.31);
     showUndoSnackBar(ScaffoldMessenger.of(context), 'Запись удалена', () {});
     await tester.pumpAndSettle();
     final snack = tester.getRect(
@@ -224,10 +222,6 @@ void main() {
           .first,
     );
     expect(snack.bottom, lessThanOrEqualTo(capsule));
-    expect(
-      snack.overlaps(tester.getRect(find.byType(FloatingActionButton))),
-      isFalse,
-    );
     await tester.pump(const Duration(seconds: 6));
 
     HomeScreen.changeTab(4);

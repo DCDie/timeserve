@@ -122,6 +122,7 @@ class SegmentedTabs extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
+                    letterSpacing: sfTracking(14),
                     fontWeight: FontWeight.w600,
                     color: Theme.of(context).colorScheme.onSurface,
                   ),

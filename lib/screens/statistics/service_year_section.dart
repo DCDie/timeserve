@@ -6,6 +6,8 @@ import '../../providers/hours_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../utils/time_formatter.dart';
+import '../../widgets/ios_glass.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/section_header.dart';
 
 /// Текущий служебный год: итоги, нужный темп и столбики по месяцам.
@@ -62,54 +64,65 @@ class ServiceYearSection extends StatelessWidget {
           yearGoal! * prior / total;
     }
 
+    final body = <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${date.format(period.start)} – ${date.format(period.end)}',
+              style: muted,
+            ),
+            Text(
+              yearGoal != null
+                  ? 'В норму ${time(done)} из ${time(yearGoal.toDouble())}'
+                  : monthGoal != null
+                  ? 'В норму ${time(done)}'
+                  : 'Всего записано ${time(done)}',
+            ),
+            Text('Часы служения ${time(hours.currentServiceYearRegularHours)}'),
+            if (yearGoal != null)
+              if (done >= yearGoal)
+                const Text('Норма года выполнена')
+              else ...[
+                Text(
+                  // Вверх до минуты: иначе к августу не хватит.
+                  'Нужно ещё ${time(((yearGoal - done) * 60 / (12 - passed).clamp(1, 12)).ceil() / 60)} '
+                  'в месяц до августа',
+                  style: muted,
+                ),
+                Text(
+                  onPace() ? 'Идёте в темпе года' : 'Отстаёте от темпа года',
+                  style: muted,
+                ),
+              ],
+          ],
+        ),
+      ),
+      _Chart(
+        months: months,
+        values: values,
+        goal: monthGoal,
+        selected: selectedMonth,
+        onSelected: onMonthSelected,
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader('Служебный год'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${date.format(period.start)} – ${date.format(period.end)}',
-                style: muted,
-              ),
-              Text(
-                yearGoal != null
-                    ? 'В норму ${time(done)} из ${time(yearGoal.toDouble())}'
-                    : monthGoal != null
-                    ? 'В норму ${time(done)}'
-                    : 'Всего записано ${time(done)}',
-              ),
-              Text(
-                'Часы служения ${time(hours.currentServiceYearRegularHours)}',
-              ),
-              if (yearGoal != null)
-                if (done >= yearGoal)
-                  const Text('Норма года выполнена')
-                else ...[
-                  Text(
-                    // Вверх до минуты: иначе к августу не хватит.
-                    'Нужно ещё ${time(((yearGoal - done) * 60 / (12 - passed).clamp(1, 12)).ceil() / 60)} '
-                    'в месяц до августа',
-                    style: muted,
-                  ),
-                  Text(
-                    onPace() ? 'Идёте в темпе года' : 'Отстаёте от темпа года',
-                    style: muted,
-                  ),
-                ],
-            ],
-          ),
-        ),
-        _Chart(
-          months: months,
-          values: values,
-          goal: monthGoal,
-          selected: selectedMonth,
-          onSelected: onMonthSelected,
-        ),
+        if (isIos)
+          IosCard(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: body,
+            ),
+          )
+        else
+          ...body,
       ],
     );
   }

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/hour_entry.dart';
 import '../utils/status_colors.dart';
 import '../utils/time_formatter.dart';
+import 'ios_glass.dart';
 
 /// Ячейки сетки календаря: хвост предыдущего месяца, добивающий первую
 /// неделю до понедельника, затем все дни самого месяца.
@@ -161,6 +162,7 @@ class HoursCalendar extends StatelessWidget {
             children: [
               IconButton(
                 icon: const Icon(Icons.chevron_left),
+                color: isIos ? colors.primary : null,
                 tooltip: 'Предыдущий месяц',
                 onPressed: () =>
                     onMonthChanged(DateTime(month.year, month.month - 1)),
@@ -176,6 +178,7 @@ class HoursCalendar extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
+                color: isIos ? colors.primary : null,
                 tooltip: 'Следующий месяц',
                 onPressed: () =>
                     onMonthChanged(DateTime(month.year, month.month + 1)),

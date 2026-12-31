@@ -4,6 +4,7 @@ import 'package:e_stand_assistant/models/territory_house.dart';
 import 'package:e_stand_assistant/models/user_settings.dart';
 import 'package:e_stand_assistant/models/visit.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:e_stand_assistant/utils/app_accent.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:hive/src/hive_impl.dart';
@@ -139,6 +140,37 @@ class _OldUserSettingsAdapter extends TypeAdapter<_OldUserSettings> {
   }
 }
 
+class _SettingsBeforeAccent {}
+
+// Пишет настройки так, как до появления accentColor: поля 0..7.
+class _SettingsBeforeAccentAdapter extends TypeAdapter<_SettingsBeforeAccent> {
+  @override
+  final int typeId = 5;
+
+  @override
+  _SettingsBeforeAccent read(BinaryReader reader) => throw UnimplementedError();
+
+  @override
+  void write(BinaryWriter writer, _SettingsBeforeAccent obj) {
+    final fields = <Object?>[
+      ServiceType.regularPioneer,
+      'https://stand.example',
+      'user',
+      'secret',
+      'session',
+      'Имя',
+      'verifier',
+      DateTime(2026, 2, 3, 4, 5),
+    ];
+    writer.writeByte(fields.length);
+    for (var i = 0; i < fields.length; i++) {
+      writer
+        ..writeByte(i)
+        ..write(fields[i]);
+    }
+  }
+}
+
 class _OldHouse {}
 
 // Пишет дом так, как до появления notHomeAt: поля 0..10.
@@ -269,6 +301,37 @@ void main() {
         await newHive.close();
       },
     );
+
+    test('UserSettings(0..7) keeps every value and gets blue accent', () async {
+      final tempDir = await Directory.systemTemp.createTemp('legacy_accent_');
+      final oldHive = HiveImpl()..init(tempDir.path);
+      oldHive
+        ..registerAdapter(_SettingsBeforeAccentAdapter())
+        ..registerAdapter(ServiceTypeAdapter());
+      final oldBox = await oldHive.openBox('settings');
+      await oldBox.put('user_settings', _SettingsBeforeAccent());
+      await oldHive.close();
+
+      final newHive = HiveImpl()..init(tempDir.path);
+      newHive
+        ..registerAdapter(ServiceTypeAdapter())
+        ..registerAdapter(UserSettingsAdapter());
+      final box = await newHive.openBox('settings');
+      final s = box.get('user_settings') as UserSettings;
+
+      expect(s.serviceType, ServiceType.regularPioneer);
+      expect(s.standWebsiteUrl, 'https://stand.example');
+      expect(s.standUsername, 'user');
+      expect(s.standPassword, 'secret');
+      expect(s.standSession, 'session');
+      expect(s.standDisplayName, 'Имя');
+      expect(s.standPendingVerifier, 'verifier');
+      expect(s.standPendingSince, DateTime(2026, 2, 3, 4, 5));
+      expect(s.accentColor, isNull);
+      expect(AppAccent.fromName(s.accentColor), AppAccent.blue);
+      await newHive.close();
+      await tempDir.delete(recursive: true);
+    });
   });
 
   group('Storage migration runner', () {

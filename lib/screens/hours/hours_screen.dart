@@ -22,6 +22,8 @@ import '../../widgets/section_header.dart';
 import '../home/home_screen.dart';
 import '../territories/add_territory_screen.dart';
 import '../visits/talk_sheet.dart';
+import '../../widgets/app_dialog.dart';
+import '../../widgets/ios_controls.dart';
 import '../../widgets/row_group.dart';
 
 String _capitalize(String text) =>
@@ -63,28 +65,29 @@ class _HoursScreenState extends State<HoursScreen> {
   }
 
   Future<void> _confirmReset() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Сбросить таймер?'),
-        content: const Text('Время пропадёт без записи.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Отмена'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Сбросить',
-              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Сбросить таймер?',
+      text: 'Время пропадёт без записи.',
+      confirm: 'Сбросить',
+      destructive: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       context.read<HoursProvider>().resetTimer();
+    }
+  }
+
+  Future<void> _deleteEntry(HourEntry entry) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await deleteHourEntryWithUndo(
+      messenger,
+      context.read<HoursProvider>(),
+      entry,
+    );
+    if (!deleted) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Не удалось удалить запись.')),
+      );
     }
   }
 
@@ -135,23 +138,34 @@ class _HoursScreenState extends State<HoursScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final add = PrimaryAction(
+      icon: Icons.add,
+      label: 'Записать',
+      showLabel: true,
+      onPressed: _showQuickMenu,
+    );
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Главное'),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showQuickMenu,
-        icon: const Icon(Icons.add),
-        label: const Text('Записать'),
+      extendBodyBehindAppBar: isIos,
+      appBar: CustomAppBar(
+        title: 'Главное',
+        largeTitle: true,
+        primaryAction: add,
       ),
+      floatingActionButton: add.fab,
       body: ContentWidth(
         child: Consumer<HoursProvider>(
           builder: (context, hours, _) => ListView(
-            // Снизу место под кнопку «Записать».
-            padding: EdgeInsets.only(top: 8, bottom: 96 + tabBarInset(context)),
+            // Android: снизу место под кнопку «Записать».
+            padding: EdgeInsets.only(
+              top: isIos ? 0 : 8,
+              bottom: (isIos ? 16 : 96) + tabBarInset(context),
+            ),
             // Всё строится сразу: экран короткий, а прокрутка не прыгает.
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const LargeTitle('Главное'),
                   // Иначе чтение с экрана сливает весь экран в один элемент.
                   Semantics(container: true, child: _timer(hours)),
                   Semantics(
@@ -163,15 +177,20 @@ class _HoursScreenState extends State<HoursScreen> {
                   const SectionHeader('Календарь'),
                   Semantics(
                     container: true,
-                    child: HoursCalendar(
-                      hourEntries: hours.hourEntries,
-                      month: hours.selectedMonth,
-                      selectedDay: hours.selectedDay,
-                      onMonthChanged: (month) {
-                        hours.setSelectedMonth(month);
-                        context.read<VisitsProvider>().setSelectedMonth(month);
-                      },
-                      onDaySelected: _selectDay,
+                    child: IosCard(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: HoursCalendar(
+                        hourEntries: hours.hourEntries,
+                        month: hours.selectedMonth,
+                        selectedDay: hours.selectedDay,
+                        onMonthChanged: (month) {
+                          hours.setSelectedMonth(month);
+                          context.read<VisitsProvider>().setSelectedMonth(
+                            month,
+                          );
+                        },
+                        onDaySelected: _selectDay,
+                      ),
                     ),
                   ),
                   ..._day(hours),
@@ -194,7 +213,7 @@ class _HoursScreenState extends State<HoursScreen> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         color: running ? colors.primaryContainer : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(isIos ? 26 : 12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,6 +226,7 @@ class _HoursScreenState extends State<HoursScreen> {
                 hours.formattedTimerTime,
                 maxLines: 1,
                 style: theme.textTheme.displayLargeEmphasized?.copyWith(
+                  fontWeight: isIos ? FontWeight.w700 : null,
                   color: foreground,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -246,12 +266,21 @@ class _HoursScreenState extends State<HoursScreen> {
             ),
           ] else ...[
             const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              style: largeButtonStyle.merge(tonalStyle(context)),
-              onPressed: hours.startTimer,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Начать'),
-            ),
+            // iOS: главное действие залито акцентом.
+            if (isIos)
+              FilledButton.icon(
+                style: largeButtonStyle,
+                onPressed: hours.startTimer,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Начать'),
+              )
+            else
+              FilledButton.tonalIcon(
+                style: largeButtonStyle,
+                onPressed: hours.startTimer,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Начать'),
+              ),
           ],
         ],
       ),
@@ -277,10 +306,10 @@ class _HoursScreenState extends State<HoursScreen> {
     final time = TimeFormatter.formatHoursToTime;
     final capped = time(norm) != time(service + credit);
 
-    return InkWell(
+    final card = InkWell(
       onTap: () => HomeScreen.changeTab(0),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, isIos ? 16 : 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -314,6 +343,10 @@ class _HoursScreenState extends State<HoursScreen> {
           ],
         ),
       ),
+    );
+    return IosCard(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: card,
     );
   }
 
@@ -349,7 +382,16 @@ class _HoursScreenState extends State<HoursScreen> {
                     )
                   : null,
             ),
-            ...children,
+            if (isIos)
+              IosCard(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              )
+            else
+              ...children,
           ],
         );
 
@@ -427,6 +469,28 @@ class _HoursScreenState extends State<HoursScreen> {
     final day = _capitalize(
       DateFormat('EEEE, d MMMM', 'ru').format(DateTime.parse(booking.date)),
     );
+    final rows = <Widget>[
+      if (booking.partners.isEmpty)
+        const ListTile(title: Text('Ожидается партнер')),
+      for (final partner in booking.partners)
+        ListTile(
+          title: Text(partner.name),
+          subtitle: partner.phone.isEmpty ? null : Text(partner.phone),
+          trailing: partner.phone.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.call),
+                  color: theme.colorScheme.primary,
+                  style: isIos
+                      ? IconButton.styleFrom(
+                          backgroundColor: iosGrey(theme.brightness),
+                        )
+                      : null,
+                  tooltip: 'Позвонить: ${partner.name}',
+                  onPressed: () => _call(partner.phone),
+                ),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -437,25 +501,7 @@ class _HoursScreenState extends State<HoursScreen> {
             style: theme.textTheme.titleMedium,
           ),
         ),
-        RowGroup(
-          children: [
-            if (booking.partners.isEmpty)
-              const ListTile(title: Text('Ожидается партнер')),
-            for (final partner in booking.partners)
-              ListTile(
-                title: Text(partner.name),
-                subtitle: partner.phone.isEmpty ? null : Text(partner.phone),
-                trailing: partner.phone.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.call),
-                        color: theme.colorScheme.primary,
-                        tooltip: 'Позвонить: ${partner.name}',
-                        onPressed: () => _call(partner.phone),
-                      ),
-              ),
-          ],
-        ),
+        if (isIos) ...rows else RowGroup(children: rows),
       ],
     );
   }
@@ -509,29 +555,36 @@ class _HoursScreenState extends State<HoursScreen> {
           if (entries.isEmpty)
             ListTile(title: Text('Нет записей', style: muted)),
           for (final entry in entries)
-            ListTile(
-              onTap: () => _openForm(entry: entry),
-              title: Text.rich(
-                TextSpan(
-                  children: [
-                    if (entry.hours > 0)
-                      TextSpan(text: 'Служение ${time(entry.hours)}'),
-                    if (entry.hours > 0 && entry.creditHours > 0)
-                      const TextSpan(text: ' · '),
-                    if (entry.creditHours > 0)
-                      TextSpan(
-                        text: 'ДХД ${time(entry.creditHours)}',
-                        style: TextStyle(color: theme.colorScheme.successText),
-                      ),
-                  ],
+            SwipeToDelete(
+              key: ValueKey(entry.id),
+              onDelete: () => _deleteEntry(entry),
+              child: ListTile(
+                onTap: () => _openForm(entry: entry),
+                title: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (entry.hours > 0)
+                        TextSpan(text: 'Служение ${time(entry.hours)}'),
+                      if (entry.hours > 0 && entry.creditHours > 0)
+                        const TextSpan(text: ' · '),
+                      if (entry.creditHours > 0)
+                        TextSpan(
+                          text: 'ДХД ${time(entry.creditHours)}',
+                          style: TextStyle(
+                            color: theme.colorScheme.successText,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              subtitle: entry.notes?.isNotEmpty ?? false
-                  ? Text(entry.notes!)
-                  : null,
-              trailing: const Icon(
-                Icons.edit_outlined,
-                semanticLabel: 'Правка',
+                subtitle: entry.notes?.isNotEmpty ?? false
+                    ? Text(entry.notes!)
+                    : null,
+                trailing: Icon(
+                  isIos ? Icons.chevron_right : Icons.edit_outlined,
+                  color: isIos ? theme.colorScheme.onSurfaceVariant : null,
+                  semanticLabel: 'Правка',
+                ),
               ),
             ),
         ],

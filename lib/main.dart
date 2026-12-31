@@ -157,10 +157,8 @@ ThemeData buildAppTheme(
     dividerTheme: ios ? const DividerThemeData(thickness: 0.5) : null,
     useMaterial3: true,
     typography: ios
-        // У SF нет разрядки Roboto.
-        ? typography.copyWith(
-            englishLike: typography.englishLike.apply(letterSpacingFactor: 0),
-          )
+        // У SF своя разрядка, не как у Roboto.
+        ? typography.copyWith(englishLike: _sfText(typography.englishLike))
         : typography,
     // Material 3 Expressive пока включается по одному компоненту.
     // В тёмной теме iOS кнопка темнее акцента: белый на 4AA3FF не читается.
@@ -224,7 +222,7 @@ ThemeData buildAppTheme(
             ),
             labelStyle: typography.black.labelLarge!.copyWith(
               fontSize: 15,
-              letterSpacing: 0,
+              letterSpacing: sfTracking(15),
               color: WidgetStateColor.resolveWith(
                 (states) => states.contains(WidgetState.selected)
                     ? onFill
@@ -239,7 +237,7 @@ ThemeData buildAppTheme(
             backgroundColor: colorScheme.surfaceContainerHigh,
             contentTextStyle: typography.black.bodyMedium!.copyWith(
               fontSize: 15,
-              letterSpacing: 0,
+              letterSpacing: sfTracking(15),
               color: colorScheme.onSurface,
             ),
             actionTextColor: colorScheme.primary,
@@ -272,6 +270,43 @@ ThemeData buildAppTheme(
           ? iosGrey(brightness)
           : colorScheme.secondaryContainer,
     ),
+  );
+}
+
+TextTheme _sfText(TextTheme t) {
+  TextStyle? f(TextStyle? s) =>
+      s?.copyWith(letterSpacing: sfTracking(s.fontSize!));
+  return t.copyWith(
+    displayLarge: f(t.displayLarge),
+    displayMedium: f(t.displayMedium),
+    displaySmall: f(t.displaySmall),
+    headlineLarge: f(t.headlineLarge),
+    headlineMedium: f(t.headlineMedium),
+    headlineSmall: f(t.headlineSmall),
+    titleLarge: f(t.titleLarge),
+    titleMedium: f(t.titleMedium),
+    titleSmall: f(t.titleSmall),
+    bodyLarge: f(t.bodyLarge),
+    bodyMedium: f(t.bodyMedium),
+    bodySmall: f(t.bodySmall),
+    labelLarge: f(t.labelLarge),
+    labelMedium: f(t.labelMedium),
+    labelSmall: f(t.labelSmall),
+    displayLargeEmphasized: f(t.displayLargeEmphasized),
+    displayMediumEmphasized: f(t.displayMediumEmphasized),
+    displaySmallEmphasized: f(t.displaySmallEmphasized),
+    headlineLargeEmphasized: f(t.headlineLargeEmphasized),
+    headlineMediumEmphasized: f(t.headlineMediumEmphasized),
+    headlineSmallEmphasized: f(t.headlineSmallEmphasized),
+    titleLargeEmphasized: f(t.titleLargeEmphasized),
+    titleMediumEmphasized: f(t.titleMediumEmphasized),
+    titleSmallEmphasized: f(t.titleSmallEmphasized),
+    bodyLargeEmphasized: f(t.bodyLargeEmphasized),
+    bodyMediumEmphasized: f(t.bodyMediumEmphasized),
+    bodySmallEmphasized: f(t.bodySmallEmphasized),
+    labelLargeEmphasized: f(t.labelLargeEmphasized),
+    labelMediumEmphasized: f(t.labelMediumEmphasized),
+    labelSmallEmphasized: f(t.labelSmallEmphasized),
   );
 }
 

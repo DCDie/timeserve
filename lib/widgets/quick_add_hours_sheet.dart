@@ -12,6 +12,26 @@ import 'hours_minutes_input.dart';
 import 'long_day_dialog.dart';
 import 'undo_snack_bar.dart';
 
+/// Удаляет запись и предлагает «Отменить»; false — удалить не вышло.
+Future<bool> deleteHourEntryWithUndo(
+  ScaffoldMessengerState messenger,
+  HoursProvider provider,
+  HourEntry entry,
+) async {
+  try {
+    await provider.deleteHourEntry(entry.id);
+  } catch (e) {
+    debugPrint('Error deleting hour entry: $e');
+    return false;
+  }
+  showUndoSnackBar(
+    messenger,
+    'Запись удалена',
+    () => provider.addHourEntry(entry),
+  );
+  return true;
+}
+
 /// Единственная форма часов: добавление, правка, остановка таймера и виджет.
 class QuickAddHoursSheet extends StatefulWidget {
   /// Задана — форма правит эту запись.
@@ -181,22 +201,17 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
   }
 
   Future<void> _delete() async {
-    final entry = widget.entry!;
-    final provider = context.read<HoursProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await provider.deleteHourEntry(entry.id);
-    } catch (e) {
-      debugPrint('Error deleting hour entry: $e');
-      if (mounted) setState(() => _errorText = 'Не удалось удалить запись.');
-      return;
-    }
-    if (mounted) Navigator.pop(context);
-    showUndoSnackBar(
-      messenger,
-      'Запись удалена',
-      () => provider.addHourEntry(entry),
+    final deleted = await deleteHourEntryWithUndo(
+      ScaffoldMessenger.of(context),
+      context.read<HoursProvider>(),
+      widget.entry!,
     );
+    if (!mounted) return;
+    if (deleted) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _errorText = 'Не удалось удалить запись.');
+    }
   }
 
   @override
