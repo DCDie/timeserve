@@ -8,21 +8,14 @@ import '../models/territory_house.dart';
 import '../providers/territories_provider.dart';
 import '../providers/territory_houses_provider.dart';
 import '../utils/photo_storage.dart';
-import '../utils/status_colors.dart';
-import 'unsaved_changes_guard.dart';
+import 'app_sheet.dart';
 
 class QuickAddHouseSheet extends StatefulWidget {
   const QuickAddHouseSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      // Свайп вниз закрыл бы форму без вопроса о несохранённом.
-      enableDrag: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return showAppSheet<void>(
+      context,
       builder: (_) => const QuickAddHouseSheet(),
     );
   }
@@ -246,237 +239,170 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
     final hasGeo = _latitude != null && _longitude != null;
     final hasPhoto = _photoPath != null;
 
-    return UnsavedChangesGuard(
-      listenables: [_labelController, _newTerritoryController],
-      isDirty: () => _isDirty,
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 8,
-          bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+    return Form(
+      key: _formKey,
+      child: AppSheet(
+        title: 'Дом или квартира',
+        listenables: [_labelController, _newTerritoryController],
+        isDirty: () => _isDirty,
+        footer: FilledButton(
+          onPressed: _isSaving ? null : _save,
+          child: const Text('Сохранить'),
         ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
+        children: [
+          // Territory selector
+          if (territories.isNotEmpty)
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Быстро добавить',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Закрыть',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.maybePop(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Дом или квартира — за пару касаний',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.mutedText,
+                Expanded(
+                  child: Text(
+                    _createNewTerritory
+                        ? 'Новый участок'
+                        : 'Существующий участок',
+                    style: theme.textTheme.titleSmall,
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // Territory selector
-                if (territories.isNotEmpty)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _createNewTerritory
-                              ? 'Новый участок'
-                              : 'Существующий участок',
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                      Switch(
-                        value: _createNewTerritory,
-                        onChanged: (value) {
-                          setState(() {
-                            _createNewTerritory = value;
-                            if (!value && _selectedTerritory == null) {
-                              _selectedTerritory = territories.first;
-                            }
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 8),
-                if (_createNewTerritory)
-                  TextFormField(
-                    controller: _newTerritoryController,
-                    decoration: InputDecoration(
-                      labelText: 'Номер нового участка',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      prefixIcon: const Icon(Icons.public),
-                    ),
-                    validator: (value) {
-                      if (!_createNewTerritory) return null;
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Введите номер участка';
+                Switch(
+                  value: _createNewTerritory,
+                  onChanged: (value) {
+                    setState(() {
+                      _createNewTerritory = value;
+                      if (!value && _selectedTerritory == null) {
+                        _selectedTerritory = territories.first;
                       }
-                      return null;
-                    },
-                  )
-                else
-                  DropdownButtonFormField<Territory>(
-                    initialValue: _selectedTerritory,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'Участок',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      prefixIcon: const Icon(Icons.public),
-                    ),
-                    items: territories
-                        .map(
-                          (t) => DropdownMenuItem(
-                            value: t,
-                            child: Text('Участок ${t.fieldNumber}'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      setState(() => _selectedTerritory = value);
-                    },
-                    validator: (value) {
-                      if (_createNewTerritory) return null;
-                      if (value == null) return 'Выберите участок';
-                      return null;
-                    },
-                  ),
-
-                const SizedBox(height: 12),
-
-                // Unit type
-                SegmentedButton<HouseUnitType>(
-                  segments: const [
-                    ButtonSegment(
-                      value: HouseUnitType.house,
-                      label: Text('Дом'),
-                      icon: Icon(Icons.house_outlined),
-                    ),
-                    ButtonSegment(
-                      value: HouseUnitType.apartment,
-                      label: Text('Квартира'),
-                      icon: Icon(Icons.apartment_outlined),
-                    ),
-                  ],
-                  selected: {_unitType},
-                  onSelectionChanged: (set) {
-                    setState(() => _unitType = set.first);
+                    });
                   },
-                ),
-
-                const SizedBox(height: 12),
-
-                // Label
-                TextFormField(
-                  controller: _labelController,
-                  autofocus: false,
-                  decoration: InputDecoration(
-                    labelText: _unitType == HouseUnitType.house
-                        ? 'Номер дома (например, 12)'
-                        : 'Номер квартиры (например, 34)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    prefixIcon: const Icon(Icons.home_outlined),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Введите метку';
-                    }
-                    return null;
-                  },
-                  textInputAction: TextInputAction.done,
-                ),
-
-                const SizedBox(height: 12),
-
-                // Geolocation + photo quick actions
-                Row(
-                  children: [
-                    Expanded(
-                      child: _QuickActionTile(
-                        icon: hasGeo ? Icons.check_circle : Icons.my_location,
-                        label: hasGeo
-                            ? 'Геометка добавлена'
-                            : 'Текущая геолокация',
-                        isLoading: _isLocating,
-                        active: hasGeo,
-                        onTap: _captureLocation,
-                        onClear: hasGeo
-                            ? () => setState(() {
-                                _latitude = null;
-                                _longitude = null;
-                              })
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _QuickActionTile(
-                        icon: hasPhoto
-                            ? Icons.check_circle
-                            : Icons.add_a_photo_outlined,
-                        label: hasPhoto ? 'Фото готово' : 'Добавить фото',
-                        active: hasPhoto,
-                        onTap: _showPhotoSourceSheet,
-                        onClear: hasPhoto ? _removePhoto : null,
-                      ),
-                    ),
-                  ],
-                ),
-
-                if (hasPhoto) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: StoredPhoto(
-                      _photoPath!,
-                      height: 140,
-                      width: double.infinity,
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 20),
-
-                FilledButton.icon(
-                  onPressed: _isSaving ? null : _save,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check),
-                  label: const Text('Сохранить'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
                 ),
               ],
             ),
+          const SizedBox(height: 8),
+          if (_createNewTerritory)
+            TextFormField(
+              controller: _newTerritoryController,
+              decoration: InputDecoration(
+                labelText: 'Номер нового участка',
+                prefixIcon: const Icon(Icons.public),
+              ),
+              validator: (value) {
+                if (!_createNewTerritory) return null;
+                if (value == null || value.trim().isEmpty) {
+                  return 'Введите номер участка';
+                }
+                return null;
+              },
+            )
+          else
+            DropdownButtonFormField<Territory>(
+              initialValue: _selectedTerritory,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Участок',
+                prefixIcon: const Icon(Icons.public),
+              ),
+              items: territories
+                  .map(
+                    (t) => DropdownMenuItem(
+                      value: t,
+                      child: Text('Участок ${t.fieldNumber}'),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                setState(() => _selectedTerritory = value);
+              },
+              validator: (value) {
+                if (_createNewTerritory) return null;
+                if (value == null) return 'Выберите участок';
+                return null;
+              },
+            ),
+
+          const SizedBox(height: 12),
+
+          // Unit type
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (type, label) in const [
+                (HouseUnitType.house, 'Дом'),
+                (HouseUnitType.apartment, 'Квартира'),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _unitType == type,
+                  onSelected: (_) => setState(() => _unitType = type),
+                ),
+            ],
           ),
-        ),
+
+          const SizedBox(height: 12),
+
+          // Label
+          TextFormField(
+            controller: _labelController,
+            autofocus: false,
+            decoration: InputDecoration(
+              labelText: _unitType == HouseUnitType.house
+                  ? 'Номер дома (например, 12)'
+                  : 'Номер квартиры (например, 34)',
+              prefixIcon: const Icon(Icons.home_outlined),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Введите метку';
+              }
+              return null;
+            },
+            textInputAction: TextInputAction.done,
+          ),
+
+          const SizedBox(height: 12),
+
+          // Geolocation + photo quick actions
+          Row(
+            children: [
+              Expanded(
+                child: _QuickActionTile(
+                  icon: hasGeo ? Icons.check_circle : Icons.my_location,
+                  label: hasGeo ? 'Геометка добавлена' : 'Текущая геолокация',
+                  isLoading: _isLocating,
+                  active: hasGeo,
+                  onTap: _captureLocation,
+                  onClear: hasGeo
+                      ? () => setState(() {
+                          _latitude = null;
+                          _longitude = null;
+                        })
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: hasPhoto
+                      ? Icons.check_circle
+                      : Icons.add_a_photo_outlined,
+                  label: hasPhoto ? 'Фото готово' : 'Добавить фото',
+                  active: hasPhoto,
+                  onTap: _showPhotoSourceSheet,
+                  onClear: hasPhoto ? _removePhoto : null,
+                ),
+              ),
+            ],
+          ),
+
+          if (hasPhoto) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: StoredPhoto(
+                _photoPath!,
+                height: 140,
+                width: double.infinity,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -501,12 +427,11 @@ class _QuickActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
     final colors = Theme.of(context).colorScheme;
     final bg = active
-        ? primary.withValues(alpha: 0.12)
+        ? colors.secondaryContainer
         : colors.surfaceContainerHighest;
-    final fg = active ? primary : colors.onSurfaceVariant;
+    final fg = active ? colors.onSecondaryContainer : colors.onSurfaceVariant;
 
     return Material(
       color: bg,
@@ -515,7 +440,7 @@ class _QuickActionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: isLoading ? null : onTap,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 14, onClear == null ? 12 : 0, 14),
+          padding: EdgeInsets.fromLTRB(12, 16, onClear == null ? 12 : 0, 16),
           child: Row(
             children: [
               if (isLoading)
@@ -528,17 +453,14 @@ class _QuickActionTile extends StatelessWidget {
                 Icon(icon, color: fg),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(color: fg, fontWeight: FontWeight.w600),
-                ),
+                child: Text(label, style: TextStyle(color: fg)),
               ),
               if (onClear != null)
                 IconButton(
                   tooltip: 'Очистить',
                   constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
+                    minWidth: 48,
+                    minHeight: 48,
                   ),
                   padding: EdgeInsets.zero,
                   onPressed: onClear,

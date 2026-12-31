@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:e_stand_assistant/providers/hours_provider.dart';
-import 'package:e_stand_assistant/screens/hours/add_hours_screen.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:e_stand_assistant/widgets/quick_add_hours_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:provider/provider.dart';
@@ -29,18 +30,22 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: provider,
-        child: const MaterialApp(home: Scaffold()),
+        child: const MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: [Locale('ru')],
+          locale: Locale('ru'),
+          home: Scaffold(),
+        ),
       ),
     );
     return provider;
   }
 
   Future<void> openForm(WidgetTester tester, {required bool stopOnSave}) async {
-    tester.state<NavigatorState>(find.byType(Navigator)).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            AddHoursScreen(initialHours: 1, stopTimerOnSave: stopOnSave),
-      ),
+    QuickAddHoursSheet.show(
+      tester.element(find.byType(Scaffold)),
+      initialHours: 1,
+      stopTimerOnSave: stopOnSave,
     );
     await tester.pumpAndSettle();
   }
@@ -48,19 +53,24 @@ void main() {
   // Запись в Hive — настоящий IO, поэтому нажатие идёт через runAsync.
   Future<void> save(WidgetTester tester) async {
     await tester.runAsync(() async {
-      await tester.tap(find.byIcon(Icons.check));
+      await tester.tap(find.text('Сохранить'));
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
   }
 
-  testWidgets('timer stops only when the entry is saved', (tester) async {
+  testWidgets('закрытие формы оставляет таймер, запись его останавливает', (
+    tester,
+  ) async {
     final provider = await pumpApp(tester);
+    final start = provider.timerStartTime;
 
     await openForm(tester, stopOnSave: true);
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byTooltip('Закрыть'));
     await tester.pumpAndSettle();
+    expect(find.byType(QuickAddHoursSheet), findsNothing);
     expect(provider.isTimerRunning, isTrue);
+    expect(provider.timerStartTime, start);
     expect(provider.hourEntries, isEmpty);
 
     await openForm(tester, stopOnSave: true);
@@ -70,9 +80,7 @@ void main() {
     provider.dispose();
   });
 
-  testWidgets('saving without the flag leaves the timer running', (
-    tester,
-  ) async {
+  testWidgets('обычная запись не трогает таймер', (tester) async {
     final provider = await pumpApp(tester);
 
     await openForm(tester, stopOnSave: false);

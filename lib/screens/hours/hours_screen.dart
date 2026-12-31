@@ -1,19 +1,50 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../home/home_screen.dart';
+
+import '../../models/hour_entry.dart';
+import '../../models/stand_booking.dart';
 import '../../providers/hours_provider.dart';
-import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/stand_bookings_provider.dart';
-import '../../widgets/custom_app_bar.dart';
-import '../../widgets/hours_calendar.dart';
+import '../../providers/visits_provider.dart';
 import '../../utils/status_colors.dart';
 import '../../utils/time_formatter.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/content_width.dart';
-import '../../models/hour_entry.dart';
-import 'add_hours_screen.dart';
+import '../../widgets/custom_app_bar.dart';
+import '../../widgets/hours_calendar.dart';
+import '../../widgets/quick_add_hours_sheet.dart';
+import '../../widgets/quick_add_house_sheet.dart';
+import '../../widgets/section_header.dart';
+import '../home/home_screen.dart';
+import '../territories/add_territory_screen.dart';
+import '../visits/talk_sheet.dart';
+
+String _capitalize(String text) =>
+    '${text[0].toUpperCase()}${text.substring(1)}';
+
+/// Группа строк Material 3: зазор 2, скругление 16 снаружи и 4 внутри.
+List<Widget> _group(
+  BuildContext context,
+  List<Widget> rows, {
+  double side = 16,
+}) => [
+  for (final (i, row) in rows.indexed)
+    Padding(
+      padding: EdgeInsets.fromLTRB(side, i == 0 ? 0 : 2, side, 0),
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(i == 0 ? 16 : 4),
+          bottom: Radius.circular(i == rows.length - 1 ? 16 : 4),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: row,
+      ),
+    ),
+];
 
 class HoursScreen extends StatefulWidget {
   const HoursScreen({super.key});
@@ -23,917 +54,479 @@ class HoursScreen extends StatefulWidget {
 }
 
 class _HoursScreenState extends State<HoursScreen> {
-  void _showStopTimerDialog(BuildContext context, HoursProvider hoursProvider) {
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: const Text('Остановить таймер?'),
-          content: const Text(
-            'Таймер остановится, когда вы сохраните запись. '
-            '«Сбросить» удалит время без сохранения.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Отмена'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                hoursProvider.resetTimer();
-              },
-              child: Text(
-                'Сбросить',
-                style: TextStyle(
-                  color: Theme.of(dialogContext).colorScheme.error,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                final timerHours = hoursProvider.currentTimerHours;
+  bool _allBookings = false;
 
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => AddHoursScreen(
-                      initialHours: timerHours,
-                      initialDate: hoursProvider.timerStartTime,
-                      stopTimerOnSave: true,
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Сохранить'),
-            ),
-          ],
-        );
-      },
+  Future<void> _openForm({
+    HourEntry? entry,
+    DateTime? date,
+    double? hours,
+    bool fromTimer = false,
+  }) async {
+    final saved = await QuickAddHoursSheet.show(
+      context,
+      entry: entry,
+      initialDate: date,
+      initialHours: hours,
+      stopTimerOnSave: fromTimer,
+    );
+    if (saved == null || !mounted) return;
+    // Показываем день, в который легла запись.
+    _selectDay(saved);
+  }
+
+  void _selectDay(DateTime day) {
+    context.read<HoursProvider>().setSelectedDay(day);
+    context.read<VisitsProvider>().setSelectedMonth(
+      DateTime(day.year, day.month),
     );
   }
 
-  void _showDeleteDialog(
-    BuildContext context,
-    HourEntry entry,
-    HoursProvider hoursProvider,
-  ) {
-    final hoursLabel = TimeFormatter.formatHoursToTime(entry.hours);
-    final creditLabel = entry.creditHours > 0
-        ? ', ДХД ${TimeFormatter.formatHoursToTime(entry.creditHours)}'
-        : '';
-    showDialog(
+  Future<void> _confirmReset() async {
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Удалить запись?'),
-        content: Text(
-          'Вы уверены, что хотите удалить запись от ${DateFormat('dd.MM.yyyy').format(entry.date)} '
-          '($hoursLabel$creditLabel)?',
-        ),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Сбросить таймер?'),
+        content: const Text('Время пропадёт без записи.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Отмена'),
           ),
           TextButton(
-            onPressed: () async {
-              await hoursProvider.deleteHourEntry(entry.id);
-              if (context.mounted) {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('Запись удалена')));
-              }
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              'Удалить',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              'Сбросить',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
             ),
           ),
         ],
       ),
     );
+    if (confirmed == true && mounted) {
+      context.read<HoursProvider>().resetTimer();
+    }
+  }
+
+  Future<void> _showQuickMenu() async {
+    final open = await showAppSheet<VoidCallback>(
+      context,
+      builder: (sheetContext) {
+        Widget item(IconData icon, String title, VoidCallback onTap) =>
+            ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              onTap: () => Navigator.pop(sheetContext, onTap),
+            );
+        return AppSheet(
+          title: 'Записать',
+          children: _group(sheetContext, [
+            item(Icons.schedule, 'Часы', _openForm),
+            item(Icons.chat_outlined, 'Разговор', () => showTalkSheet(context)),
+            item(
+              Icons.home_outlined,
+              'Дом или квартира',
+              () => QuickAddHouseSheet.show(context),
+            ),
+            item(
+              Icons.map_outlined,
+              'Участок',
+              () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AddTerritoryScreen()),
+              ),
+            ),
+          ], side: 0),
+        );
+      },
+    );
+    if (mounted) open?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: CustomAppBar(title: 'Главное'),
-      body: ContentWidth(child: Consumer<HoursProvider>(
-        builder: (context, hoursProvider, child) {
-          final currentHours = hoursProvider.currentMonthHours;
-          final currentStudies = context
-              .watch<VisitsProvider>()
-              .currentMonthStudies;
-          final settingsProvider = context.watch<SettingsProvider>();
-          final goalHours = settingsProvider.monthlyHourGoal?.toDouble();
-
-          return SingleChildScrollView(
-            child: Column(
-              children: [
-                // Timer section
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: hoursProvider.isTimerRunning
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: hoursProvider.isTimerRunning
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outlineVariant,
-                        width: 2,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        // Timer display
-                        SizedBox(
-                          width: double.infinity,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                            hoursProvider.formattedTimerTime,
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: hoursProvider.isTimerRunning
-                                      ? Theme.of(
-                                          context,
-                                        ).colorScheme.onPrimaryContainer
-                                      : Theme.of(context).colorScheme.mutedText,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                          ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        // Start/Stop button
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            if (hoursProvider.isTimerRunning) {
-                              _showStopTimerDialog(context, hoursProvider);
-                            } else {
-                              hoursProvider.startTimer();
-                            }
-                          },
-                          icon: Icon(
-                            hoursProvider.isTimerRunning
-                                ? Icons.stop
-                                : Icons.play_arrow,
-                          ),
-                          label: Text(
-                            hoursProvider.isTimerRunning
-                                ? 'Остановить'
-                                : 'Запустить',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: hoursProvider.isTimerRunning
-                                ? Theme.of(context).colorScheme.error
-                                : Theme.of(context).colorScheme.primary,
-                            foregroundColor: hoursProvider.isTimerRunning
-                                ? Theme.of(context).colorScheme.onError
-                                : Theme.of(context).colorScheme.onPrimary,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 32,
-                              vertical: 16,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+      appBar: const CustomAppBar(title: 'Главное'),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showQuickMenu,
+        icon: const Icon(Icons.add),
+        label: const Text('Записать'),
+      ),
+      body: ContentWidth(
+        child: Consumer<HoursProvider>(
+          builder: (context, hours, _) => ListView(
+            // Снизу место под кнопку «Записать».
+            padding: const EdgeInsets.only(top: 8, bottom: 96),
+            // Всё строится сразу: экран короткий, а прокрутка не прыгает.
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _timer(hours),
+                  _month(hours),
+                  _stand(),
+                  const SectionHeader('Календарь'),
+                  HoursCalendar(
+                    hourEntries: hours.hourEntries,
+                    month: hours.selectedMonth,
+                    selectedDay: hours.selectedDay,
+                    onMonthChanged: (month) {
+                      hours.setSelectedMonth(month);
+                      context.read<VisitsProvider>().setSelectedMonth(month);
+                    },
+                    onDaySelected: _selectDay,
                   ),
-                ),
-
-                // Add hours button
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AddHoursScreen(
-                              initialDate: hoursProvider.selectedDay,
-                            ),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 80),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.fieldFill,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.2),
-                              spreadRadius: 1,
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.add,
-                                size: 32,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Добавить часы вручную',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Current month summary
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'СТАТИСТИКА',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.mutedText,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.fieldFill,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.shadow.withValues(alpha: 0.05),
-                              spreadRadius: 1,
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.access_time,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 12),
-                                Flexible(
-                                  child: Text(
-                                    'В отчёт: ${TimeFormatter.formatHoursToTime(currentHours)}'
-                                    '${goalHours != null ? ' из ${TimeFormatter.formatHoursToTime(goalHours)}' : ''}',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.school_outlined,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 12),
-                                Flexible(
-                                  child: Text(
-                                    'Изучения: $currentStudies',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Stand Bookings Section
-                Consumer2<StandBookingsProvider, SettingsProvider>(
-                  builder: (context, bookingsProvider, settingsProvider, child) {
-                    // Fetch bookings when credentials are available (only once)
-                    final signedIn =
-                        settingsProvider.settings.isSignedInToStand;
-                    if (signedIn &&
-                        bookingsProvider.lastFetchTime == null &&
-                        !bookingsProvider.isLoading &&
-                        bookingsProvider.error == null) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        bookingsProvider.fetchBookings(settingsProvider);
-                      });
-                    }
-
-                    if (!signedIn && !bookingsProvider.sessionExpired) {
-                      return const SizedBox.shrink();
-                    }
-
-                    if (bookingsProvider.isLoading &&
-                        bookingsProvider.bookings.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.fieldFill,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Theme.of(
-                                context,
-                              ).colorScheme.shadow.withValues(alpha: 0.05),
-                                spreadRadius: 1,
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                        ),
-                      );
-                    }
-
-                    if (bookingsProvider.error != null &&
-                        bookingsProvider.bookings.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.fieldFill,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Theme.of(
-                                context,
-                              ).colorScheme.shadow.withValues(alpha: 0.05),
-                                spreadRadius: 1,
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'Ошибка загрузки записей стенда',
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                bookingsProvider.error!,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                    ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              if (bookingsProvider.sessionExpired)
-                                TextButton(
-                                  onPressed: () => HomeScreen.changeTab(4),
-                                  child: const Text('Войти'),
-                                )
-                              else
-                                TextButton(
-                                  onPressed: () {
-                                    bookingsProvider.resetFetchTime();
-                                    bookingsProvider.fetchBookings(
-                                      settingsProvider,
-                                    );
-                                  },
-                                  child: const Text('Повторить'),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-
-                    final upcomingBookings = bookingsProvider.upcomingBookings;
-                    if (upcomingBookings.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'МОИ ЗАПИСИ НА СТЕНДЕ',
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.mutedText,
-                                      ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.refresh),
-                                onPressed: () {
-                                  bookingsProvider.fetchBookings(
-                                    settingsProvider,
-                                  );
-                                },
-                                tooltip: 'Обновить',
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ...upcomingBookings.take(5).map((booking) {
-                            try {
-                              final bookingDate = DateTime.parse(booking.date);
-                              final bookingDateTime = DateTime(
-                                bookingDate.year,
-                                bookingDate.month,
-                                bookingDate.day,
-                                booking.hour,
-                              );
-                              final dateStr = DateFormat(
-                                'dd.MM.yyyy',
-                              ).format(bookingDateTime);
-                              final timeStr =
-                                  '${booking.hour.toString().padLeft(2, '0')}:00';
-
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                child: InkWell(
-                                  onTap:
-                                      booking.partners.isNotEmpty &&
-                                          booking
-                                              .partners
-                                              .first
-                                              .phone
-                                              .isNotEmpty
-                                      ? () async {
-                                          final partner =
-                                              booking.partners.first;
-                                          final uri = Uri.parse(
-                                            'tel:${partner.phone}',
-                                          );
-                                          try {
-                                            await launchUrl(
-                                              uri,
-                                              mode: LaunchMode
-                                                  .externalApplication,
-                                            );
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    'Не удалось позвонить: ${partner.phone}',
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          }
-                                        }
-                                      : null,
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 8,
-                                    ),
-                                    leading: Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primaryContainer,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Icon(
-                                        Icons.event,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onPrimaryContainer,
-                                        size: 20,
-                                      ),
-                                    ),
-                                    title: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        '$dateStr в $timeStr',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                      ),
-                                    ),
-                                    subtitle: booking.partners.isNotEmpty
-                                        ? Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const SizedBox(height: 4),
-                                              ...booking.partners.map((
-                                                partner,
-                                              ) {
-                                                return Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                        bottom: 6,
-                                                      ),
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Text(
-                                                        partner.name,
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w500,
-                                                            ),
-                                                      ),
-                                                      if (partner
-                                                          .phone
-                                                          .isNotEmpty) ...[
-                                                        const SizedBox(
-                                                          height: 2,
-                                                        ),
-                                                        Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Icon(
-                                                              Icons.phone,
-                                                              size: 14,
-                                                              color:
-                                                                  Theme.of(
-                                                                        context,
-                                                                      )
-                                                                      .colorScheme
-                                                                      .primary,
-                                                            ),
-                                                            const SizedBox(
-                                                              width: 4,
-                                                            ),
-                                                            Flexible(
-                                                              child: Text(
-                                                              partner.phone,
-                                                              style: Theme.of(context)
-                                                                  .textTheme
-                                                                  .bodySmall
-                                                                  ?.copyWith(
-                                                                    color: Theme.of(
-                                                                      context,
-                                                                    ).colorScheme.primary,
-                                                                    decoration:
-                                                                        TextDecoration
-                                                                            .underline,
-                                                                  ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ],
-                                                    ],
-                                                  ),
-                                                );
-                                              }),
-                                            ],
-                                          )
-                                        : const Text('Ожидается партнер'),
-                                    trailing: booking.isPast
-                                        ? Icon(
-                                            Icons.check_circle,
-                                            semanticLabel: 'Прошла',
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.mutedText,
-                                          )
-                                        : Icon(
-                                            Icons.access_time,
-                                            semanticLabel: 'Предстоит',
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.warningText,
-                                          ),
-                                  ),
-                                ),
-                              );
-                            } catch (e) {
-                              return const SizedBox.shrink();
-                            }
-                          }),
-                          if (upcomingBookings.length > 5)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                'И еще ${upcomingBookings.length - 5} записей',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.mutedText,
-                                    ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // Calendar
-                HoursCalendar(
-                  hourEntries: hoursProvider.hourEntries,
-                  reportHours: currentHours,
-                  initialMonth: hoursProvider.selectedMonth,
-                  selectedDay: hoursProvider.selectedDay,
-                  onMonthChanged: (month) {
-                    hoursProvider.setSelectedMonth(month);
-                    context.read<VisitsProvider>().setSelectedMonth(month);
-                  },
-                  onDaySelected: (day) {
-                    hoursProvider.setSelectedDay(day);
-                    context.read<VisitsProvider>().setSelectedMonth(
-                      DateTime(day.year, day.month),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // Hour entries list
-                Builder(
-                  builder: (context) {
-                    // Filter entries by selected day
-                    final selectedDay = hoursProvider.selectedDay;
-                    final filteredEntries = hoursProvider.hourEntries.where((
-                      entry,
-                    ) {
-                      return entry.date.year == selectedDay.year &&
-                          entry.date.month == selectedDay.month &&
-                          entry.date.day == selectedDay.day;
-                    }).toList();
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'ЗАПИСИ',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.mutedText,
-                                ),
-                          ),
-                          const SizedBox(height: 8),
-                          if (filteredEntries.isEmpty)
-                            Container(
-                              padding: const EdgeInsets.all(24),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.fieldFill,
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Theme.of(
-                                context,
-                              ).colorScheme.shadow.withValues(alpha: 0.05),
-                                    spreadRadius: 1,
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Нет записей',
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.mutedText,
-                                    ),
-                                ),
-                              ),
-                            )
-                          else
-                            ...filteredEntries.map((entry) {
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                child: ListTile(
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => AddHoursScreen(
-                                          entryToEdit: entry,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
-                                  ),
-                                  title: Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          DateFormat(
-                                            'dd.MM.yyyy',
-                                          ).format(entry.date),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primaryContainer,
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          TimeFormatter.formatHoursToTime(
-                                            entry.hours,
-                                          ),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onPrimaryContainer,
-                                              ),
-                                        ),
-                                      ),
-                                      if (entry.creditHours > 0)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.successBackground,
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'ДХД ${TimeFormatter.formatHoursToTime(entry.creditHours)}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Theme.of(
-                                                    context,
-                                                  ).colorScheme.successText,
-                                                ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  trailing: IconButton(
-                                    icon: Icon(
-                                      Icons.delete_outline,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                    ),
-                                    tooltip: 'Удалить запись',
-                                    onPressed: () => _showDeleteDialog(
-                                      context,
-                                      entry,
-                                      hoursProvider,
-                                    ),
-                                  ),
-                                  subtitle:
-                                      entry.notes != null &&
-                                          entry.notes!.isNotEmpty
-                                      ? Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 4,
-                                          ),
-                                          child: Text(
-                                            entry.notes!,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              );
-                            }),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-              ],
-            ),
-          );
-        },
-      )),
+                  ..._day(hours),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+
+  Widget _timer(HoursProvider hours) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final running = hours.isTimerRunning;
+    final foreground = running ? colors.onPrimaryContainer : colors.onSurface;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      decoration: BoxDecoration(
+        color: running ? colors.primaryContainer : colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 80,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                hours.formattedTimerTime,
+                maxLines: 1,
+                style: theme.textTheme.displayLarge?.copyWith(
+                  color: foreground,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          if (running) ...[
+            Text(
+              'Начат в ${DateFormat('HH:mm, d MMMM', 'ru').format(hours.timerStartTime!)}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: foreground),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonal(
+              // На primaryContainer обычная tonal-кнопка не видна.
+              style: largeButtonStyle.merge(
+                FilledButton.styleFrom(
+                  backgroundColor: colors.surface,
+                  foregroundColor: colors.onSurface,
+                ),
+              ),
+              // День записи — день запуска, даже если уже перевалило за полночь.
+              onPressed: () => _openForm(
+                date: hours.timerStartTime,
+                hours: hours.currentTimerHours,
+                fromTimer: true,
+              ),
+              child: const Text(
+                'Остановить и записать',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: foreground),
+              onPressed: _confirmReset,
+              child: const Text('Сбросить'),
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              style: largeButtonStyle,
+              onPressed: hours.startTimer,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Начать'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _month(HoursProvider hours) {
+    final theme = Theme.of(context);
+    final muted = TextStyle(color: theme.colorScheme.mutedText);
+    final goal = context.watch<SettingsProvider>().monthlyHourGoal;
+    final now = DateTime.now();
+    final studies = context.watch<VisitsProvider>().getEffectiveStudiesForMonth(
+      now.year,
+      now.month,
+    );
+    final service = hours.getRegularEntryHoursForMonth(now.year, now.month);
+    var credit = 0.0;
+    for (final e in hours.getEntriesForMonth(now.year, now.month)) {
+      credit += e.creditHours;
+    }
+    // Потолок для ДХД считает хранилище.
+    final norm = hours.getHoursForMonth(now.year, now.month);
+    final time = TimeFormatter.formatHoursToTime;
+    final capped = time(norm) != time(service + credit);
+
+    return InkWell(
+      onTap: () => HomeScreen.changeTab(0),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _capitalize(DateFormat('LLLL', 'ru').format(now)),
+              style: theme.textTheme.titleMedium,
+            ),
+            if (goal != null) ...[
+              Text(
+                'В норму ${time(norm)} из ${time(goal.toDouble())}',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: (norm / goal).clamp(0.0, 1.0),
+                semanticsLabel: 'Норма месяца',
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${norm >= goal ? 'Норма выполнена' : 'Осталось ${time(goal - norm)}'}'
+                ' · изучений: $studies',
+                style: muted,
+              ),
+            ] else
+              Text(
+                'Всего записано ${time(service + credit)} · изучений: $studies',
+                style: muted,
+              ),
+            if (capped)
+              Text('Часы с ДХД идут не больше 55 за месяц.', style: muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stand() {
+    return Consumer2<StandBookingsProvider, SettingsProvider>(
+      builder: (context, bookings, settings, _) {
+        final signedIn = settings.settings.isSignedInToStand;
+        // Первая загрузка, когда появились данные входа.
+        if (signedIn &&
+            bookings.lastFetchTime == null &&
+            !bookings.isLoading &&
+            bookings.error == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            bookings.fetchBookings(settings);
+          });
+        }
+        if (!signedIn && !bookings.sessionExpired) {
+          return const SizedBox.shrink();
+        }
+
+        final theme = Theme.of(context);
+        final upcoming = bookings.upcomingBookings;
+        Widget section(List<Widget> children, {bool refresh = false}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionHeader(
+              'Стенд',
+              action: refresh
+                  ? IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Обновить',
+                      onPressed: () => bookings.fetchBookings(settings),
+                    )
+                  : null,
+            ),
+            ...children,
+          ],
+        );
+
+        if (bookings.isLoading && bookings.bookings.isEmpty) {
+          return section(const [
+            Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ]);
+        }
+        if (bookings.error != null && bookings.bookings.isEmpty) {
+          return section([
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ошибка загрузки записей стенда',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    bookings.error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  if (bookings.sessionExpired)
+                    TextButton(
+                      onPressed: () => HomeScreen.changeTab(4),
+                      child: const Text('Войти'),
+                    )
+                  else
+                    TextButton(
+                      onPressed: () {
+                        bookings.resetFetchTime();
+                        bookings.fetchBookings(settings);
+                      },
+                      child: const Text('Повторить'),
+                    ),
+                ],
+              ),
+            ),
+          ]);
+        }
+        if (upcoming.isEmpty) return const SizedBox.shrink();
+
+        final rest = upcoming.length - 1;
+        return section(refresh: true, [
+          for (final booking in _allBookings ? upcoming : upcoming.take(1))
+            _booking(booking),
+          if (rest > 0)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _allBookings = !_allBookings),
+                  iconAlignment: IconAlignment.end,
+                  icon: Icon(
+                    _allBookings ? Icons.expand_less : Icons.expand_more,
+                  ),
+                  label: Text(
+                    _allBookings ? 'Свернуть' : 'Показать ещё: $rest',
+                  ),
+                ),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+
+  Widget _booking(StandBooking booking) {
+    final theme = Theme.of(context);
+    final day = _capitalize(
+      DateFormat('EEEE, d MMMM', 'ru').format(DateTime.parse(booking.date)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Text(
+            '$day в ${booking.hour.toString().padLeft(2, '0')}:00',
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        ..._group(context, [
+          if (booking.partners.isEmpty)
+            const ListTile(title: Text('Ожидается партнер')),
+          for (final partner in booking.partners)
+            ListTile(
+              title: Text(partner.name),
+              subtitle: partner.phone.isEmpty ? null : Text(partner.phone),
+              trailing: partner.phone.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.call),
+                      color: theme.colorScheme.primary,
+                      tooltip: 'Позвонить: ${partner.name}',
+                      onPressed: () => _call(partner.phone),
+                    ),
+            ),
+        ]),
+      ],
+    );
+  }
+
+  Future<void> _call(String phone) async {
+    try {
+      await launchUrl(
+        Uri.parse('tel:$phone'),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось позвонить: $phone')));
+    }
+  }
+
+  List<Widget> _day(HoursProvider hours) {
+    final day = hours.selectedDay;
+    final future = day.isAfter(DateTime.now());
+    final date = DateFormat('d MMMM', 'ru').format(day);
+    final entries = hours.hourEntries
+        .where((e) => DateUtils.isSameDay(e.date, day))
+        .toList();
+    final theme = Theme.of(context);
+    final muted = TextStyle(color: theme.colorScheme.mutedText);
+    final time = TimeFormatter.formatHoursToTime;
+
+    return [
+      SectionHeader(_capitalize(DateFormat('EEEE, d MMMM', 'ru').format(day))),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: future ? null : () => _openForm(date: day),
+              icon: const Icon(Icons.add),
+              label: Text('Добавить за $date'),
+            ),
+            if (future)
+              Text('Будущий день: часы можно записать позже', style: muted),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      ..._group(context, [
+        if (entries.isEmpty) ListTile(title: Text('Нет записей', style: muted)),
+        for (final entry in entries)
+          ListTile(
+            onTap: () => _openForm(entry: entry),
+            title: Text.rich(
+              TextSpan(
+                children: [
+                  if (entry.hours > 0)
+                    TextSpan(text: 'Служение ${time(entry.hours)}'),
+                  if (entry.hours > 0 && entry.creditHours > 0)
+                    const TextSpan(text: ' · '),
+                  if (entry.creditHours > 0)
+                    TextSpan(
+                      text: 'ДХД ${time(entry.creditHours)}',
+                      style: TextStyle(color: theme.colorScheme.successText),
+                    ),
+                ],
+              ),
+            ),
+            subtitle: entry.notes?.isNotEmpty ?? false
+                ? Text(entry.notes!)
+                : null,
+            trailing: const Icon(Icons.edit_outlined, semanticLabel: 'Правка'),
+          ),
+      ]),
+    ];
   }
 }
