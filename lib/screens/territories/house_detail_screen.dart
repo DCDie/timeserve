@@ -7,6 +7,7 @@ import '../../providers/territory_houses_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/status_label.dart';
@@ -136,6 +137,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
         children: [
           if (hasApartments && hasPoint)
             FilledButton.tonalIcon(
+              style: tonalStyle(context),
               onPressed: () =>
                   openRoute(context, house, widget.territoryFieldNumber),
               icon: const Icon(Icons.directions_outlined),
@@ -144,6 +146,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
           // AddVisitScreen не даёт второе посещение того же дома.
           if (own.isEmpty)
             FilledButton.tonalIcon(
+              style: tonalStyle(context),
               onPressed: () => _addVisit(house),
               icon: const Icon(Icons.person_add_alt_1),
               label: const Text('Добавить посещение'),
@@ -151,7 +154,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
         ],
       ),
       if (!hasApartments) ...[
-        SwitchListTile(
+        SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           secondary: Icon(VisitStatus.refusal.icon),
           title: const Text('Ярый отказ'),
@@ -295,6 +298,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
   Widget _addApartmentsButton(TerritoryHouse house) => Align(
     alignment: Alignment.centerLeft,
     child: FilledButton.tonalIcon(
+      style: tonalStyle(context),
       onPressed: () => showAddApartmentsSheet(context, house),
       icon: const Icon(Icons.add),
       label: const Text('Добавить квартиры'),

@@ -42,8 +42,8 @@ class MeetingChips extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, DateTime today) async {
     final current = value;
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickDate(
+      context,
       initialDate: current != null && current.isAfter(today) ? current : today,
       firstDate: today,
       lastDate: DateTime(today.year + 5),

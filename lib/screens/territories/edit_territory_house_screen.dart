@@ -530,11 +530,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
               : widget.house!.unitType == HouseUnitType.house
               ? 'Правка дома'
               : 'Правка квартиры',
-          leading: IconButton(
-            tooltip: 'Назад',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.maybePop(context),
-          ),
+          leading: const AppBackButton(),
           actions: [
             if (widget.isEditMode)
               PopupMenuButton<VoidCallback>(
@@ -705,7 +701,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     },
                   ),
                   const SizedBox(height: 8),
-                  SwitchListTile(
+                  SwitchListTile.adaptive(
                     value: _isHardRefusal,
                     onChanged: (value) {
                       setState(() {

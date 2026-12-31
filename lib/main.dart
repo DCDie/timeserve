@@ -147,6 +147,9 @@ ThemeData buildAppTheme(
     platform: defaultTargetPlatform,
     colorScheme: colorScheme,
   );
+  // Заливка главных кнопок и выбранных чипов iOS.
+  final fill = dark ? accent.iosDarkFill : colorScheme.primary;
+  final onFill = dark ? Colors.white : colorScheme.onPrimary;
   return ThemeData(
     colorScheme: colorScheme,
     scaffoldBackgroundColor: ios ? Color(dark ? 0xFF000000 : 0xFFF2F2F7) : null,
@@ -198,26 +201,117 @@ ThemeData buildAppTheme(
       ),
     ),
     // Остального (лист, диалог, вкладки, переключатель, разделители) здесь нет: значения Material 3 по умолчанию совпадают с макетом.
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-    ),
+    inputDecorationTheme: ios
+        ? _iosInputTheme(colorScheme)
+        : InputDecorationTheme(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
     // На 320 с крупным шрифтом стандартные поля диалога рвут слова.
     dialogTheme: const DialogThemeData(
       insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
     ),
     bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
     navigationBarTheme: const NavigationBarThemeData(height: 56),
-    chipTheme: const ChipThemeData(showCheckmark: false),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-    listTileTheme: const ListTileThemeData(
-      contentPadding: EdgeInsets.symmetric(horizontal: 16),
+    chipTheme: ios
+        ? ChipThemeData(
+            showCheckmark: false,
+            shape: const StadiumBorder(),
+            side: BorderSide.none,
+            color: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? fill
+                  : colorScheme.surface,
+            ),
+            labelStyle: typography.black.labelLarge!.copyWith(
+              fontSize: 15,
+              letterSpacing: 0,
+              color: WidgetStateColor.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? onFill
+                    : colorScheme.onSurface,
+              ),
+            ),
+          )
+        : const ChipThemeData(showCheckmark: false),
+    snackBarTheme: ios
+        ? SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: colorScheme.surfaceContainerHigh,
+            contentTextStyle: typography.black.bodyMedium!.copyWith(
+              fontSize: 15,
+              letterSpacing: 0,
+              color: colorScheme.onSurface,
+            ),
+            actionTextColor: colorScheme.primary,
+            closeIconColor: colorScheme.onSurface,
+            elevation: 6,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26),
+            ),
+          )
+        : const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    popupMenuTheme: ios
+        ? PopupMenuThemeData(
+            color: colorScheme.surfaceContainerHigh,
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: 0.3),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26),
+            ),
+          )
+        : null,
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       minTileHeight: 56,
+      iconColor: ios ? colorScheme.primary : null,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       linearMinHeight: 8,
       borderRadius: BorderRadius.circular(4),
-      linearTrackColor: colorScheme.secondaryContainer,
+      linearTrackColor: ios
+          ? iosGrey(brightness)
+          : colorScheme.secondaryContainer,
     ),
+  );
+}
+
+/// Залитая «пилюля» без обводки; рамка только в фокусе и при ошибке.
+InputDecorationTheme _iosInputTheme(ColorScheme colors) {
+  _PillBorder border([Color? color, double width = 1]) => _PillBorder(
+    borderRadius: BorderRadius.circular(22),
+    borderSide: color == null
+        ? BorderSide.none
+        : BorderSide(color: color, width: width),
+  );
+  return InputDecorationTheme(
+    filled: true,
+    fillColor: colors.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    border: border(),
+    enabledBorder: border(),
+    disabledBorder: border(),
+    focusedBorder: border(colors.primary, 2),
+    errorBorder: border(colors.error),
+    focusedErrorBorder: border(colors.error, 2),
+  );
+}
+
+/// Рамка со всех сторон, но подпись поля остаётся внутри заливки, а не
+/// разрывает контур.
+class _PillBorder extends OutlineInputBorder {
+  const _PillBorder({super.borderRadius, super.borderSide});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _PillBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _PillBorder(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
   );
 }
 

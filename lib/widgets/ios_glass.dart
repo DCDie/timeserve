@@ -6,6 +6,25 @@ import 'package:flutter/services.dart';
 /// Нативное «стекло» (ios/Runner/GlassViews.swift) есть только на iOS.
 bool get isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
+/// Серая заливка iOS: чипы в листах, поиск, тихие кнопки.
+Color iosGrey(Brightness brightness) =>
+    Color(brightness == Brightness.dark ? 0x42767680 : 0x1F767680);
+
+/// Акцент для текста на [iosGrey]: сам акцент там не дотягивает до 4.5:1.
+Color iosSoftTint(ColorScheme colors) =>
+    Color.lerp(colors.primary, colors.onSurface, 0.15)!;
+
+/// `style:` для FilledButton.tonal: на iOS серая с акцентным текстом (вариант
+/// кнопки тема не различает), на Android null.
+ButtonStyle? tonalStyle(BuildContext context) {
+  if (!isIos) return null;
+  final colors = Theme.of(context).colorScheme;
+  return FilledButton.styleFrom(
+    backgroundColor: iosGrey(colors.brightness),
+    foregroundColor: iosSoftTint(colors),
+  );
+}
+
 /// Прозрачный запас над капсулой панели вкладок.
 const glassTabBarHeadroom = 10.0;
 

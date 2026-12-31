@@ -131,11 +131,7 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
     return Scaffold(
       appBar: CustomAppBar(
         title: 'Посещение',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Назад',
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
         actions: [
           PopupMenuButton<bool>(
             tooltip: 'Меню',

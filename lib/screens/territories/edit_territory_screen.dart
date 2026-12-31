@@ -150,11 +150,7 @@ class _EditTerritoryScreenState extends State<EditTerritoryScreen> {
       child: Scaffold(
         appBar: CustomAppBar(
           title: widget.territory == null ? 'Участок' : 'Правка участка',
-          leading: IconButton(
-            tooltip: 'Назад',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.maybePop(context),
-          ),
+          leading: const AppBackButton(),
           actions: [
             if (widget.territory != null)
               PopupMenuButton<VoidCallback>(

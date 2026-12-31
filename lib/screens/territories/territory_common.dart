@@ -11,6 +11,7 @@ import '../../providers/territory_houses_provider.dart';
 import '../../services/storage_service.dart';
 import '../../utils/maps_launcher.dart';
 import '../../utils/photo_storage.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/status_label.dart';
 
 /// «Дом 12», «Квартира 9». Метки свободные: слово добавляется только к номеру.
@@ -88,30 +89,14 @@ Future<bool> _confirmDelete(
   BuildContext context,
   String title,
   String content,
-) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: Text(content),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Отмена'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(
-            'Удалить',
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ),
-      ],
-    ),
-  );
-  return confirmed == true;
-}
+) => confirmDialog(
+  context,
+  title: title,
+  text: content,
+  confirm: 'Удалить',
+  destructive: true,
+  scrollable: true,
+);
 
 /// Спрашивает про удаление дома вместе с его квартирами.
 Future<bool> confirmDeleteHouse(BuildContext context, TerritoryHouse house) {

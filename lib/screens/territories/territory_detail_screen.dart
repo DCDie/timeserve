@@ -11,6 +11,8 @@ import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
 import '../../utils/photo_storage.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/ios_controls.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/status_label.dart';
 import '../visits/add_visit_screen.dart';
@@ -194,15 +196,15 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                   ),
                 ),
                 const SizedBox(height: 8),
-                TabBar(
+                SegmentedTabs(
                   controller: _tabs,
                   // Крупный шрифт: три равные доли обрезали бы подписи.
                   isScrollable: MediaQuery.textScalerOf(context).scale(14) > 18,
                   onTap: (_) => setState(() {}),
-                  tabs: [
-                    Tab(text: 'Дома ${houses.length}'),
-                    Tab(text: 'Записи ${records.length}'),
-                    Tab(text: 'Фото ${territory.photoPaths.length}'),
+                  labels: [
+                    'Дома ${houses.length}',
+                    'Записи ${records.length}',
+                    'Фото ${territory.photoPaths.length}',
                   ],
                 ),
               ],
@@ -252,6 +254,7 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: FilledButton.tonalIcon(
+                        style: tonalStyle(context),
                         onPressed: () => showTerritoryRecordSheet(
                           context,
                           territoryId: territory.id,
@@ -315,6 +318,7 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                         ),
                         const SizedBox(height: 8),
                         FilledButton.tonalIcon(
+                          style: tonalStyle(context),
                           onPressed: () => _addPhoto(territory),
                           icon: const Icon(Icons.add_a_photo_outlined),
                           label: const Text('Добавить фото'),

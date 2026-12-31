@@ -247,7 +247,7 @@ class _HoursScreenState extends State<HoursScreen> {
           ] else ...[
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
-              style: largeButtonStyle,
+              style: largeButtonStyle.merge(tonalStyle(context)),
               onPressed: hours.startTimer,
               icon: const Icon(Icons.play_arrow),
               label: const Text('Начать'),
@@ -493,6 +493,7 @@ class _HoursScreenState extends State<HoursScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FilledButton.tonalIcon(
+              style: tonalStyle(context),
               onPressed: future ? null : () => _openForm(date: day),
               icon: const Icon(Icons.add),
               label: Text('Добавить за $date'),

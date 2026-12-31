@@ -17,6 +17,8 @@ import 'package:e_stand_assistant/screens/territories/territories_screen.dart';
 import 'package:e_stand_assistant/screens/territories/territory_detail_screen.dart';
 import 'package:e_stand_assistant/screens/visits/visit_detail_screen.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:e_stand_assistant/widgets/custom_app_bar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -332,6 +334,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Участок 12'), findsOneWidget);
     expect(find.text('Участок 7'), findsNothing);
+  });
+
+  uiTest('iPhone: список участков крупным шрифтом, меню и удаление', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        (_) async => null,
+      );
+      await pumpApp(tester, const TerritoriesScreen());
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(LargeTitle), findsOneWidget);
+      expect(find.byTooltip('Добавить участок'), findsOneWidget);
+      await tap(tester, find.byTooltip('Меню: участок 12'));
+      await tap(tester, find.text('Удалить'));
+      expect(find.byType(AlertDialog), findsNothing);
+      await tap(tester, find.text('Отмена'));
+      expect(find.text('Участок 12'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   uiTest('300 apartments are built lazily', (tester) async {

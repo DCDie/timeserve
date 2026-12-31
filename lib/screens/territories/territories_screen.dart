@@ -7,7 +7,9 @@ import '../../providers/territories_provider.dart';
 import '../../providers/territory_houses_provider.dart';
 import '../../providers/territory_records_provider.dart';
 import '../../services/storage_service.dart';
+import '../../widgets/ios_controls.dart';
 import '../../widgets/ios_glass.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/empty_state.dart';
@@ -73,10 +75,39 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
           t,
     ];
 
+    final add = PrimaryAction(
+      icon: Icons.add,
+      label: 'Участок',
+      tooltip: 'Добавить участок',
+      onPressed: () => _push(const AddTerritoryScreen()),
+    );
+    final search = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: AppSearchField(
+        controller: _search,
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+    Widget row(int index) {
+      final territory = list[index];
+      return _row(
+        territory,
+        houses[territory.id]?.length ?? 0,
+        lastDates[territory.id],
+      );
+    }
+
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Участки'),
+      appBar: CustomAppBar(
+        title: 'Участки',
+        largeTitle: true,
+        primaryAction: add,
+      ),
+      extendBodyBehindAppBar: isIos,
       body: ContentWidth(
-        child: provider.isLoading
+        child: isIos
+            ? _iosBody(provider, search, list.length, row)
+            : provider.isLoading
             ? const Center(child: LoadingIndicator())
             : provider.territories.isEmpty
             ? EmptyState(
@@ -87,13 +118,7 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
               )
             : Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: AppSearchField(
-                      controller: _search,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
+                  search,
                   Expanded(
                     child: list.isEmpty
                         ? const Center(child: Text('Ничего не нашли'))
@@ -105,25 +130,56 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
                             itemCount: list.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1, indent: 16),
-                            itemBuilder: (context, index) {
-                              final territory = list[index];
-                              return _row(
-                                territory,
-                                houses[territory.id]?.length ?? 0,
-                                lastDates[territory.id],
-                              );
-                            },
+                            itemBuilder: (context, index) => row(index),
                           ),
                   ),
                 ],
               ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _push(const AddTerritoryScreen()),
-        tooltip: 'Добавить участок',
-        icon: const Icon(Icons.add),
-        label: const Text('Участок'),
-      ),
+      floatingActionButton: add.fab,
+    );
+  }
+
+  Widget _iosBody(
+    TerritoriesProvider provider,
+    Widget search,
+    int count,
+    Widget Function(int) row,
+  ) {
+    return CustomScrollView(
+      slivers: [
+        const SliverToBoxAdapter(child: LargeTitle('Участки')),
+        if (provider.isLoading)
+          const SliverFillRemaining(child: Center(child: LoadingIndicator()))
+        else if (provider.territories.isEmpty)
+          SliverFillRemaining(
+            child: EmptyState(
+              icon: Icons.map_outlined,
+              message: 'Нет участков',
+              actionLabel: 'Добавить участок',
+              onAction: () => _push(const AddTerritoryScreen()),
+            ),
+          )
+        else ...[
+          SliverToBoxAdapter(child: search),
+          if (count == 0)
+            const SliverFillRemaining(
+              child: Center(child: Text('Ничего не нашли')),
+            )
+          else
+            SliverList.builder(
+              itemCount: count,
+              itemBuilder: (_, i) => RowCard(
+                isFirst: i == 0,
+                isLast: i == count - 1,
+                child: row(i),
+              ),
+            ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 16 + tabBarInset(context)),
+          ),
+        ],
+      ],
     );
   }
 
@@ -142,18 +198,25 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
       trailing: PopupMenuButton<VoidCallback>(
         tooltip: 'Меню: участок ${territory.fieldNumber}',
         onSelected: (action) => action(),
-        itemBuilder: (_) => [
-          PopupMenuItem(
+        itemBuilder: (menu) => [
+          appMenuItem(
+            menu,
             value: () => exportTerritory(context, territory),
-            child: const Text('Экспорт'),
+            icon: Icons.ios_share,
+            label: 'Экспорт',
           ),
-          PopupMenuItem(
+          appMenuItem(
+            menu,
             value: () => _push(EditTerritoryScreen(territory: territory)),
-            child: const Text('Править'),
+            icon: Icons.edit_outlined,
+            label: 'Править',
           ),
-          PopupMenuItem(
+          appMenuItem(
+            menu,
             value: () => deleteTerritoryWithConfirm(context, territory),
-            child: const Text('Удалить'),
+            icon: Icons.delete_outline,
+            label: 'Удалить',
+            destructive: true,
           ),
         ],
       ),

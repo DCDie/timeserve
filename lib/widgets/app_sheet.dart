@@ -171,6 +171,7 @@ class AppSheet extends StatelessWidget {
           ),
       ],
     );
+    if (ios) sheet = Theme(data: _iosSheetTheme(theme), child: sheet);
     sheet = ios
         ? Padding(
             padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + keyboard),
@@ -194,6 +195,23 @@ class AppSheet extends StatelessWidget {
       child: sheet,
     );
   }
+}
+
+/// В листе iOS невыбранные чипы серые, поля — «вложенного» цвета.
+ThemeData _iosSheetTheme(ThemeData theme) {
+  final chips = theme.chipTheme;
+  return theme.copyWith(
+    chipTheme: chips.copyWith(
+      color: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? chips.color?.resolve(states)
+            : iosGrey(theme.brightness),
+      ),
+    ),
+    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+      fillColor: theme.colorScheme.surfaceContainerHigh,
+    ),
+  );
 }
 
 /// Смахивание вниз за шапку — то же, что «назад».

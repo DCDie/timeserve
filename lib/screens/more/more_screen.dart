@@ -125,7 +125,7 @@ class MoreScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.swap_horiz),
             title: const Text('Олицетворение'),
-            trailing: Switch(
+            trailing: Switch.adaptive(
               value: false,
               onChanged: (value) {
                 // Handle toggle

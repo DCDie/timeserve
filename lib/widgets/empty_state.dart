@@ -42,6 +42,7 @@ class EmptyState extends StatelessWidget {
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 24),
               FilledButton.tonal(
+                style: tonalStyle(context),
                 onPressed: onAction,
                 child: Text(actionLabel!),
               ),

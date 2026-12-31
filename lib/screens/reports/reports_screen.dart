@@ -16,8 +16,8 @@ class ReportsScreen extends StatelessWidget {
     return Scaffold(
       appBar: CustomAppBar(
         title: 'Отчёты',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+        leading: AppBackButton(
+          tooltip: null,
           onPressed: () => Navigator.pop(context),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../providers/examinations_provider.dart';
 import '../../models/examination.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/date_chips.dart';
 
 class AddExaminationScreen extends StatefulWidget {
   const AddExaminationScreen({super.key});
@@ -26,8 +27,8 @@ class _AddExaminationScreenState extends State<AddExaminationScreen> {
   }
 
   Future<void> _selectDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
+    final DateTime? picked = await pickDate(
+      context,
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
@@ -71,8 +72,8 @@ class _AddExaminationScreenState extends State<AddExaminationScreen> {
     return Scaffold(
       appBar: CustomAppBar(
         title: 'Добавить статистику',
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+        leading: AppBackButton(
+          tooltip: null,
           onPressed: () => Navigator.pop(context),
         ),
         actions: [

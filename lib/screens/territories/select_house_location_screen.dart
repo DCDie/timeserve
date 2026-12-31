@@ -118,11 +118,7 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
     return Scaffold(
       appBar: CustomAppBar(
         title: 'Геометка',
-        leading: IconButton(
-          tooltip: 'Назад',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.maybePop(context),
-        ),
+        leading: const AppBackButton(),
         actions: [
           IconButton(
             tooltip: 'Сохранить',

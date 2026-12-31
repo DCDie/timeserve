@@ -137,11 +137,7 @@ class _AddVisitScreenState extends State<AddVisitScreen> {
       child: Scaffold(
         appBar: CustomAppBar(
           title: widget.visit == null ? 'Новый человек' : 'Правка посещения',
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'Назад',
-            onPressed: () => Navigator.maybePop(context),
-          ),
+          leading: const AppBackButton(),
         ),
         bottomNavigationBar: SaveBar(onSave: _save),
         body: ContentWidth(

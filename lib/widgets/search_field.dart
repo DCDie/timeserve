@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ios_glass.dart';
+
 /// Поле поиска с кнопкой очистки. Отступы по краям задаёт экран.
 class AppSearchField extends StatelessWidget {
   final TextEditingController controller;
@@ -28,7 +30,9 @@ class AppSearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Поиск',
           filled: true,
-          fillColor: colors.surfaceContainerHigh,
+          fillColor: isIos
+              ? iosGrey(colors.brightness)
+              : colors.surfaceContainerHigh,
           contentPadding: const EdgeInsets.symmetric(vertical: 16),
           border: border(),
           enabledBorder: border(),

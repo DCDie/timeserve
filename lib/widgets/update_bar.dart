@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'ios_glass.dart';
 import 'package:flutter/services.dart';
 
 /// Предложение новой версии. Только Android: App Store самообновление запрещает,
@@ -122,6 +124,7 @@ class _UpdateBarState extends State<UpdateBar> with WidgetsBindingObserver {
                             style: TextStyle(color: colors.onSurface),
                           ),
                           FilledButton.tonal(
+                            style: tonalStyle(context),
                             onPressed: _downloading ? null : _update,
                             child: const Text('Обновить'),
                           ),

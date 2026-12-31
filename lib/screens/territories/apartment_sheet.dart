@@ -187,7 +187,7 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
             ),
           ],
         ),
-        SwitchListTile(
+        SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           secondary: Icon(VisitStatus.refusal.icon),
           title: const Text('Ярый отказ'),

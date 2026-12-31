@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ios_glass.dart';
+
 /// Сегментированный список Material 3: зазор 2, скругление 16 снаружи и 4
-/// внутри.
+/// внутри. На iOS одна карточка 26 с волосяными разделителями.
 class RowGroup extends StatelessWidget {
   final List<Widget> children;
 
@@ -18,6 +20,23 @@ class RowGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     const outer = Radius.circular(16);
     const inner = Radius.circular(4);
+    if (isIos) {
+      return Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++)
+              RowCard(
+                isFirst: i == 0,
+                isLast: i == children.length - 1,
+                padding: EdgeInsets.zero,
+                child: children[i],
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: padding,
       child: Column(
@@ -36,6 +55,48 @@ class RowGroup extends StatelessWidget {
               child: Semantics(container: true, child: children[i]),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Строка ленивого списка (builder/SliverList), на iOS выглядящая частью одной
+/// карточки; на Android — сам [child]. Разделители списка на iOS не нужны.
+class RowCard extends StatelessWidget {
+  final bool isFirst;
+  final bool isLast;
+  final EdgeInsets padding;
+  final Widget child;
+
+  const RowCard({
+    super.key,
+    required this.isFirst,
+    required this.isLast,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isIos) return child;
+    const radius = Radius.circular(26);
+    return Padding(
+      padding: padding,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.vertical(
+          top: isFirst ? radius : Radius.zero,
+          bottom: isLast ? radius : Radius.zero,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Иначе экранный диктор сливает строку с соседями в одну кнопку.
+            Semantics(container: true, child: child),
+            if (!isLast) const Divider(height: 0.5, indent: 16),
+          ],
+        ),
       ),
     );
   }
