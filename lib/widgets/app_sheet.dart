@@ -191,15 +191,17 @@ class AppSheet extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + keyboard),
             child: GlassBackground(
               radius: 38,
-              // Серый фон страницы: на белом стекле пропадали карточки и поля.
-              tint:
-                  (theme.brightness == Brightness.dark
-                          ? const Color(0xFF1C1C1E)
-                          : theme.scaffoldBackgroundColor)
-                      .withValues(alpha: 0.9),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(38),
-                child: sheet,
+                // Серый слоем поверх стекла: tint самого стекла даёт сиреневый.
+                child: ColoredBox(
+                  color:
+                      (theme.brightness == Brightness.dark
+                              ? const Color(0xFF1C1C1E)
+                              : theme.scaffoldBackgroundColor)
+                          .withValues(alpha: 0.85),
+                  child: sheet,
+                ),
               ),
             ),
           )
@@ -235,7 +237,10 @@ ThemeData _iosSheetTheme(ThemeData theme) {
       color: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? chips.color?.resolve(states)
-            : iosGrey(theme.brightness),
+            // Непрозрачный: чип подкладывает под цвет свою белую подложку.
+            : Color(
+                theme.brightness == Brightness.dark ? 0xFF3A3A3C : 0xFFE1E1E6,
+              ),
       ),
     ),
     inputDecorationTheme: theme.inputDecorationTheme.copyWith(

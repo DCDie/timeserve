@@ -131,18 +131,20 @@ void main() {
     await tester.tap(find.text('Записать'));
     await tester.pumpAndSettle();
     // Лист серый: белые строки на нём видны.
-    final glass = tester.widget<GlassBackground>(
+    final sheet = tester.widget<ColoredBox>(
       find
           .ancestor(
             of: find.text('Часы'),
-            matching: find.byType(GlassBackground),
+            matching: find.byWidgetPredicate(
+              (w) => w is ColoredBox && w.color.a > 0.8 && w.color.a < 0.9,
+            ),
           )
           .first,
     );
     final card = Theme.of(
       tester.element(find.text('Часы')),
     ).colorScheme.surfaceContainer;
-    expect(glass.tint!.withValues(alpha: 1), isNot(card));
+    expect(sheet.color.withValues(alpha: 1), isNot(card));
     await tester.tap(find.text('Часы'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Плюс час'));
