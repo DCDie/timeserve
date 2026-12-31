@@ -15,7 +15,7 @@
 
 Карта на скриншоте: © OpenStreetMap contributors.
 
-**[Скачать для Android](https://github.com/DCDie/timeserve/releases/latest/download/timeserve-arm64-v8a.apk)** (Android 7.0 и новее). Версия для iPhone готовится к публикации в App Store.
+**[Скачать для Android](https://github.com/DCDie/timeserve/releases/latest/download/timeserve-arm64-v8a.apk)** (Android 7.0 и новее). **[Скачать для iPhone](https://apps.apple.com/app/id6777764723)** в App Store.
 
 [Сайт](https://dcdie.github.io/timeserve/) · [Политика конфиденциальности](https://dcdie.github.io/timeserve/privacy.html) · [Поддержка](https://github.com/DCDie/timeserve/issues)
 
