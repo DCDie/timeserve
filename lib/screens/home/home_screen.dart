@@ -151,9 +151,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         if (!wide && !keyboard)
           // Без Scaffold отступ под строку состояния достался бы и панели.
-          MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
+          // Полоске iPhone хватает 20 вместо 34, с ними панель слишком высокая.
+          MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(
+                top: 0,
+                bottom: Theme.of(context).platform == TargetPlatform.iOS
+                    ? math.min(20, media.padding.bottom)
+                    : null,
+              ),
+            ),
             child: AppNavigationBar(
               currentIndex: _currentIndex,
               onSelected: changeTab,

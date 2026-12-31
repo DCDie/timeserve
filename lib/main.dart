@@ -162,7 +162,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
     ),
     bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
-    navigationBarTheme: const NavigationBarThemeData(height: 64),
+    navigationBarTheme: const NavigationBarThemeData(height: 56),
     chipTheme: const ChipThemeData(showCheckmark: false),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     listTileTheme: const ListTileThemeData(

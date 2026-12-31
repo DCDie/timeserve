@@ -109,7 +109,7 @@ void main() {
     addTearDown(tester.view.resetPadding);
     await pumpHome(tester, const Size(400, 800));
     expect(find.byType(NavigationRail), findsNothing);
-    expect(tester.getSize(find.byType(NavigationBar)).height, 64);
+    expect(tester.getSize(find.byType(NavigationBar)).height, 56);
     await tester.tap(find.text('Участки'));
     await settle(tester);
     await tester.enterText(find.byType(TextField), '12');
