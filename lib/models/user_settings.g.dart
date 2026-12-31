@@ -25,13 +25,14 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       standDisplayName: fields[5] as String?,
       standPendingVerifier: fields[6] as String?,
       standPendingSince: fields[7] as DateTime?,
+      accentColor: fields[8] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettings obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.serviceType)
       ..writeByte(1)
@@ -47,7 +48,9 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(6)
       ..write(obj.standPendingVerifier)
       ..writeByte(7)
-      ..write(obj.standPendingSince);
+      ..write(obj.standPendingSince)
+      ..writeByte(8)
+      ..write(obj.accentColor);
   }
 
   @override

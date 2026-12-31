@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ios_glass.dart';
 import 'unsaved_changes_guard.dart';
 
 /// Крупная кнопка (56) для главного действия. Ширину задаёт родитель.
-const largeButtonStyle = ButtonStyle(sizeVariant: ButtonSizeVariant.medium);
+ButtonStyle get largeButtonStyle => ButtonStyle(
+  sizeVariant: ButtonSizeVariant.medium,
+  // Тема iOS задаёт 50, без этого она перебила бы размер.
+  minimumSize: isIos ? const WidgetStatePropertyAll(Size(64, 56)) : null,
+);
 
 /// Открывает лист; [builder] возвращает [AppSheet] или виджет, который его строит.
 Future<T?> showAppSheet<T>(
@@ -14,12 +19,18 @@ Future<T?> showAppSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    // iOS: штатное смахивание закрывает лист мимо вопроса о несохранённом,
+    // поэтому его жест ловит сам AppSheet; он же рисует ручку и стекло.
+    enableDrag: !isIos,
+    showDragHandle: !isIos,
+    backgroundColor: isIos ? Colors.transparent : null,
+    elevation: isIos ? 0 : null,
+    barrierColor: isIos ? Colors.black.withValues(alpha: 0.3) : null,
     builder: builder,
   );
 }
 
-/// Рамка листа (ручку рисует сам лист): заголовок с «Закрыть», прокручиваемое тело, низ.
+/// Рамка листа (на iOS вместе с ручкой и стеклом): заголовок с «Закрыть», прокручиваемое тело, низ.
 /// Ширину на планшетах (640) ограничивает сам Material 3.
 class AppSheet extends StatelessWidget {
   final String title;
@@ -43,71 +54,173 @@ class AppSheet extends StatelessWidget {
     this.listenables = const [],
   });
 
+  Widget _titleText(TextStyle? style, {TextAlign? align}) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: style,
+      textAlign: align,
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
+  Widget _closeButton(BuildContext context, {ButtonStyle? style}) => IconButton(
+    tooltip: 'Закрыть',
+    style: style,
+    icon: const Icon(Icons.close),
+    onPressed: () => Navigator.maybePop(context),
+  );
+
+  Widget _header(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Padding(
+      padding: const EdgeInsets.only(left: 16, right: 8),
+      child: Row(
+        children: [
+          Expanded(child: _titleText(Theme.of(context).textTheme.titleLarge)),
+          _closeButton(context),
+        ],
+      ),
+    ),
+  );
+
+  Widget _iosHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          _closeButton(
+            context,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              foregroundColor: theme.colorScheme.onSurface,
+              backgroundColor: theme.colorScheme.onSurface.withValues(
+                alpha: 0.08,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _titleText(
+              theme.textTheme.titleMedium?.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+              align: TextAlign.center,
+            ),
+          ),
+          // Уравновешивает кнопку слева: заголовок строго по центру.
+          const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sheet = Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 16, right: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          style: theme.textTheme.titleLarge,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Закрыть',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.maybePop(context),
-                    ),
-                  ],
+    final ios = isIos;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    Widget sheet = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ios)
+          _DragArea(
+            child: Column(
+              children: [
+                Container(
+                  width: 36,
+                  height: 5,
+                  margin: const EdgeInsets.only(top: 6),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outline,
+                    borderRadius: BorderRadius.circular(2.5),
+                  ),
                 ),
-              ),
+                _iosHeader(context),
+              ],
             ),
-            Flexible(
-              child: SingleChildScrollView(
-                // Сверху 8: иначе подпись первого поля обрезается.
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-              ),
+          )
+        else
+          _header(context),
+        Flexible(
+          child: SingleChildScrollView(
+            // Сверху 8: иначе подпись первого поля обрезается.
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
             ),
-            if (footer != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButtonTheme(
-                  data: FilledButtonThemeData(style: largeButtonStyle),
-                  child: footer!,
-                ),
-              ),
-          ],
+          ),
         ),
-      ),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: FilledButtonTheme(
+              data: FilledButtonThemeData(
+                // Цвета и форму темы iOS локальная тема иначе затрёт.
+                style: ios
+                    ? largeButtonStyle.merge(theme.filledButtonTheme.style)
+                    : largeButtonStyle,
+              ),
+              child: footer!,
+            ),
+          ),
+      ],
     );
+    sheet = ios
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + keyboard),
+            child: GlassBackground(
+              radius: 38,
+              tint: theme.colorScheme.surface.withValues(alpha: 0.65),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(38),
+                child: sheet,
+              ),
+            ),
+          )
+        : Padding(
+            padding: EdgeInsets.only(bottom: keyboard),
+            child: SafeArea(top: false, child: sheet),
+          );
     if (isDirty == null) return sheet;
     return UnsavedChangesGuard(
       listenables: listenables,
       isDirty: isDirty!,
       child: sheet,
+    );
+  }
+}
+
+/// Смахивание вниз за шапку — то же, что «назад».
+class _DragArea extends StatefulWidget {
+  final Widget child;
+
+  const _DragArea({required this.child});
+
+  @override
+  State<_DragArea> createState() => _DragAreaState();
+}
+
+class _DragAreaState extends State<_DragArea> {
+  double _dragged = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) => _dragged = 0,
+      onVerticalDragUpdate: (d) => _dragged += d.delta.dy,
+      onVerticalDragEnd: (d) {
+        if (_dragged > 56 || (d.primaryVelocity ?? 0) > 700) {
+          Navigator.maybePop(context);
+        }
+      },
+      child: widget.child,
     );
   }
 }

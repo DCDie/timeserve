@@ -7,8 +7,10 @@ import '../../providers/settings_provider.dart';
 import '../../providers/stand_auth_provider.dart';
 import '../../providers/stand_bookings_provider.dart';
 import '../../models/user_settings.dart';
+import 'accent_section.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/undo_snack_bar.dart';
 import '../../widgets/update_bar.dart';
@@ -73,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             // Не ListView: «Приложение» внизу должно оставаться в дереве.
             return SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: EdgeInsets.only(bottom: 16 + tabBarInset(context)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -91,6 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                     ],
                   ),
+                  const AccentSection(),
                   const SectionHeader('Стенд'),
                   _buildStandAccountSection(context, settingsProvider),
                   const SectionHeader('Приложение'),

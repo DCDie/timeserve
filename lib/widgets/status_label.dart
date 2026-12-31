@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/visit.dart';
+import '../utils/app_accent.dart';
 
 /// Обе отметки сразу — это изучение: везде одинаково.
 VisitStatus visitStatus(Visit v) => v.isStudy
@@ -22,20 +23,27 @@ enum VisitStatus {
   final String label;
   final IconData icon;
 
+  // Смысл статуса не должен меняться вместе с цветом приложения, поэтому
+  // цвета берутся из синей схемы. Кеш: строится на каждую плитку.
+  static final _fixed = {
+    for (final b in Brightness.values)
+      b: ColorScheme.fromSeed(seedColor: AppAccent.blue.seed, brightness: b),
+  };
+
   Color background(ColorScheme c) => switch (this) {
-    refusal => c.errorContainer,
-    repeat => c.secondaryContainer,
-    study => c.primaryContainer,
+    refusal => _fixed[c.brightness]!.errorContainer,
+    repeat => _fixed[c.brightness]!.secondaryContainer,
+    study => _fixed[c.brightness]!.primaryContainer,
     firstTalk => c.surfaceContainerHighest,
-    notHome => c.tertiaryContainer,
+    notHome => _fixed[c.brightness]!.tertiaryContainer,
   };
 
   Color foreground(ColorScheme c) => switch (this) {
-    refusal => c.onErrorContainer,
-    repeat => c.onSecondaryContainer,
-    study => c.onPrimaryContainer,
+    refusal => _fixed[c.brightness]!.onErrorContainer,
+    repeat => _fixed[c.brightness]!.onSecondaryContainer,
+    study => _fixed[c.brightness]!.onPrimaryContainer,
     firstTalk => c.onSurface,
-    notHome => c.onTertiaryContainer,
+    notHome => _fixed[c.brightness]!.onTertiaryContainer,
   };
 }
 

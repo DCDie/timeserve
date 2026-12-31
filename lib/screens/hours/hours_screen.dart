@@ -11,6 +11,7 @@ import '../../providers/stand_bookings_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../utils/status_colors.dart';
 import '../../utils/time_formatter.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
@@ -145,7 +146,7 @@ class _HoursScreenState extends State<HoursScreen> {
         child: Consumer<HoursProvider>(
           builder: (context, hours, _) => ListView(
             // Снизу место под кнопку «Записать».
-            padding: const EdgeInsets.only(top: 8, bottom: 96),
+            padding: EdgeInsets.only(top: 8, bottom: 96 + tabBarInset(context)),
             // Всё строится сразу: экран короткий, а прокрутка не прыгает.
             children: [
               Column(

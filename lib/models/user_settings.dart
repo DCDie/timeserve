@@ -42,6 +42,10 @@ class UserSettings extends HiveObject {
   @HiveField(7)
   DateTime? standPendingSince;
 
+  /// Имя значения AppAccent; null — синий.
+  @HiveField(8)
+  String? accentColor;
+
   /// Вход по сессии Telegram или по паролю, сохранённому прежними версиями.
   bool get isSignedInToStand =>
       (standSession?.isNotEmpty ?? false) ||
@@ -57,6 +61,7 @@ class UserSettings extends HiveObject {
     this.standDisplayName,
     this.standPendingVerifier,
     this.standPendingSince,
+    this.accentColor,
   });
 
   int? get monthlyHourGoal {

@@ -7,6 +7,7 @@ import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../utils/widget_launcher.dart';
 import '../../widgets/quick_add_hours_sheet.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/quick_add_house_sheet.dart';
 import '../../widgets/update_bar.dart';
 import '../statistics/statistics_screen.dart';
@@ -115,8 +116,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Под клавиатурой нижних панелей не видно: без них экран поджимается ровно
     // по ней.
     final keyboard = media.viewInsets.bottom > 0;
+    final screen = _screens[_currentIndex];
+    // Здесь, а не внутри: removePadding ниже убирает отступ системы.
+    final underBar = !wide && !keyboard
+        ? glassTabBarHeight(context) - glassTabBarHeadroom
+        : null;
     // Не Scaffold: сообщения внизу показывал бы он, поверх кнопки экрана.
-    return Column(
+    final layout = Column(
       children: [
         Expanded(
           child: Row(
@@ -133,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   context: context,
                   removeLeft: wide,
                   removeBottom: !wide,
-                  child: _screens[_currentIndex],
+                  child: isIos ? _overGlassBar(screen, underBar) : screen,
                 ),
               ),
             ],
@@ -149,18 +155,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: const UpdateBar(),
           ),
         ),
-        if (!wide && !keyboard)
+        if (!isIos && !wide && !keyboard)
           // Без Scaffold отступ под строку состояния достался бы и панели.
-          // Полоске iPhone хватает 20 вместо 34, с ними панель слишком высокая.
           MediaQuery(
-            data: media.copyWith(
-              padding: media.padding.copyWith(
-                top: 0,
-                bottom: Theme.of(context).platform == TargetPlatform.iOS
-                    ? math.min(20, media.padding.bottom)
-                    : null,
-              ),
+            data: media.copyWith(padding: media.padding.copyWith(top: 0)),
+            child: AppNavigationBar(
+              currentIndex: _currentIndex,
+              onSelected: changeTab,
             ),
+          ),
+      ],
+    );
+    if (!isIos) return layout;
+    // Стеклянная панель лежит поверх экрана: содержимое прокручивается под ней.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        layout,
+        if (!wide && !keyboard)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: AppNavigationBar(
               currentIndex: _currentIndex,
               onSelected: changeTab,
@@ -169,6 +185,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ],
     );
   }
+
+  /// Нижний отступ экрана под панелью. viewPadding тоже: по нему вложенный
+  /// Scaffold ставит плавающую кнопку. Обёртка есть и без панели, чтобы
+  /// вкладка не теряла состояние при смене ширины и клавиатуре.
+  Widget _overGlassBar(Widget screen, double? bottom) => Builder(
+    builder: (context) {
+      var media = MediaQuery.of(context);
+      if (bottom != null) {
+        media = media.copyWith(
+          padding: media.padding.copyWith(bottom: bottom),
+          viewPadding: media.viewPadding.copyWith(bottom: bottom),
+        );
+      }
+      return MediaQuery(data: media, child: screen);
+    },
+  );
 }
 
 const _tabs = [
@@ -242,6 +274,9 @@ class AppNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isIos) {
+      return GlassTabBar(currentIndex: currentIndex, onSelected: onSelected);
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     // Без разрядки все пять подписей входят в 320 px.

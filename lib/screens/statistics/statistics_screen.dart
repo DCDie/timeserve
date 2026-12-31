@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/section_header.dart';
@@ -134,7 +135,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 // TalkBack и находиться прокруткой.
                 return SingleChildScrollView(
                   controller: _scrollController,
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: EdgeInsets.only(bottom: 24 + tabBarInset(context)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

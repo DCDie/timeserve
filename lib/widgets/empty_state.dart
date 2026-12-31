@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../utils/status_colors.dart';
+import 'ios_glass.dart';
 
 class EmptyState extends StatelessWidget {
   final IconData icon;
@@ -21,7 +22,7 @@ class EmptyState extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         // Снизу место под кнопку «+».
-        padding: const EdgeInsets.fromLTRB(32, 32, 32, 88),
+        padding: EdgeInsets.fromLTRB(32, 32, 32, 88 + tabBarInset(context)),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

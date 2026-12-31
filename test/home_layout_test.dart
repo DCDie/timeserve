@@ -13,9 +13,12 @@ import 'package:e_stand_assistant/providers/territory_records_provider.dart';
 import 'package:e_stand_assistant/providers/visit_records_provider.dart';
 import 'package:e_stand_assistant/providers/visits_provider.dart';
 import 'package:e_stand_assistant/screens/home/home_screen.dart';
+import 'package:e_stand_assistant/screens/settings/backup_section.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:e_stand_assistant/widgets/ios_glass.dart';
 import 'package:e_stand_assistant/widgets/quick_add_house_sheet.dart';
 import 'package:e_stand_assistant/widgets/undo_snack_bar.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -178,6 +181,66 @@ void main() {
     expect(storage.getAllTerritoryHouses(), hasLength(1));
     await close(tester);
   });
+
+  testWidgets('iOS: конец длинного списка прокручивается выше панели', (
+    tester,
+  ) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform_views,
+      (call) async {
+        // Панель шлёт вкладку и цвета в канал своего нативного вида.
+        if (call.method == 'create') {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            MethodChannel(
+              'timeserve/glass_tab_bar/${(call.arguments as Map)['id']}',
+            ),
+            (_) async => null,
+          );
+        }
+        return null;
+      },
+    );
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    await pumpHome(tester, const Size(400, 700));
+    // Капсула начинается под прозрачным запасом.
+    final capsule =
+        tester.getRect(find.byType(GlassTabBar)).top + glassTabBarHeadroom;
+    expect(capsule, 700 - 66 - 34);
+    expect(
+      tester.getRect(find.byType(FloatingActionButton)).bottom,
+      lessThanOrEqualTo(capsule),
+    );
+    final context = tester.element(find.byType(ListView).first);
+    expect(Theme.of(context).textTheme.bodyLarge!.letterSpacing, 0);
+    showUndoSnackBar(ScaffoldMessenger.of(context), 'Запись удалена', () {});
+    await tester.pumpAndSettle();
+    final snack = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(SnackBar),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(snack.bottom, lessThanOrEqualTo(capsule));
+    expect(
+      snack.overlaps(tester.getRect(find.byType(FloatingActionButton))),
+      isFalse,
+    );
+    await tester.pump(const Duration(seconds: 6));
+
+    HomeScreen.changeTab(4);
+    await settle(tester);
+    final list = find.byType(SingleChildScrollView).first;
+    await tester.drag(list, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byType(BackupSection)).bottom,
+      lessThanOrEqualTo(capsule),
+    );
+    await close(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   for (final size in [const Size(400, 800), const Size(900, 600)]) {
     testWidgets('сообщение с «Отменить» не закрывает кнопку, $size', (

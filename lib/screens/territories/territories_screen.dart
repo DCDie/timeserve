@@ -7,6 +7,7 @@ import '../../providers/territories_provider.dart';
 import '../../providers/territory_houses_provider.dart';
 import '../../providers/territory_records_provider.dart';
 import '../../services/storage_service.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/empty_state.dart';
@@ -98,7 +99,9 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
                         ? const Center(child: Text('Ничего не нашли'))
                         : ListView.separated(
                             // Место под кнопкой «Участок».
-                            padding: const EdgeInsets.only(bottom: 96),
+                            padding: EdgeInsets.only(
+                              bottom: 96 + tabBarInset(context),
+                            ),
                             itemCount: list.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1, indent: 16),

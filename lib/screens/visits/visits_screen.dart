@@ -6,6 +6,7 @@ import '../../models/visit_record.dart';
 import '../../providers/visit_records_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/empty_state.dart';
@@ -134,7 +135,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
     return ListView.builder(
       // Снизу место под кнопку «Новый».
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: EdgeInsets.only(bottom: 96 + tabBarInset(context)),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: visits.isEmpty ? 2 : visits.length + 1,
       itemBuilder: (context, index) {

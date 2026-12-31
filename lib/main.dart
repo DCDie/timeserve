@@ -17,9 +17,11 @@ import 'providers/visit_records_provider.dart';
 import 'providers/visits_provider.dart';
 import 'screens/home/home_screen.dart';
 import 'services/storage_service.dart';
+import 'utils/app_accent.dart';
 import 'utils/stand_links.dart';
 import 'utils/status_colors.dart';
 import 'utils/widget_launcher.dart';
+import 'widgets/ios_glass.dart';
 
 /// Extracts the action name from a `homewidget://<action>` deep-link URI.
 /// Dart's [Uri] parser is RFC-compliant — it usually puts the segment after
@@ -116,20 +118,60 @@ void main() async {
 
 const _expressive = StyleVariant.material3Expressive;
 
-ThemeData buildAppTheme(Brightness brightness) {
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF2196F3),
-    brightness: brightness,
+ThemeData buildAppTheme(
+  Brightness brightness, [
+  AppAccent accent = AppAccent.blue,
+]) {
+  var colorScheme = accent.scheme(brightness);
+  final ios = isIos;
+  final dark = brightness == Brightness.dark;
+  if (ios) {
+    final card = Color(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
+    final nested = Color(dark ? 0xFF2C2C2E : 0xFFFFFFFF);
+    colorScheme = colorScheme.copyWith(
+      error: Color(dark ? 0xFFFF6961 : 0xFFD70015),
+      onError: dark ? Colors.black : Colors.white,
+      surface: card,
+      onSurface: dark ? Colors.white : Colors.black,
+      onSurfaceVariant: Color(dark ? 0xFFA5A5AC : 0xFF65656B),
+      surfaceContainerLowest: card,
+      surfaceContainerLow: card,
+      surfaceContainer: card,
+      surfaceContainerHigh: nested,
+      surfaceContainerHighest: Color(dark ? 0xFF2C2C2E : 0xFFE9E9EE),
+      outlineVariant: Color(dark ? 0x99545458 : 0x333C3C43),
+      surfaceTint: Colors.transparent,
+    );
+  }
+  final typography = Typography.material2025(
+    platform: defaultTargetPlatform,
+    colorScheme: colorScheme,
   );
   return ThemeData(
     colorScheme: colorScheme,
+    scaffoldBackgroundColor: ios ? Color(dark ? 0xFF000000 : 0xFFF2F2F7) : null,
+    splashFactory: ios ? NoSplash.splashFactory : null,
+    dividerTheme: ios ? const DividerThemeData(thickness: 0.5) : null,
     useMaterial3: true,
-    typography: Typography.material2025(
-      platform: defaultTargetPlatform,
-      colorScheme: colorScheme,
-    ),
+    typography: ios
+        // У SF нет разрядки Roboto.
+        ? typography.copyWith(
+            englishLike: typography.englishLike.apply(letterSpacingFactor: 0),
+          )
+        : typography,
     // Material 3 Expressive пока включается по одному компоненту.
-    filledButtonTheme: const FilledButtonThemeData(variant: _expressive),
+    // В тёмной теме iOS кнопка темнее акцента: белый на 4AA3FF не читается.
+    filledButtonTheme: FilledButtonThemeData(
+      variant: _expressive,
+      style: ios
+          ? FilledButton.styleFrom(
+              minimumSize: const Size(64, 50),
+              shape: const StadiumBorder(),
+              backgroundColor: dark ? accent.iosDarkFill : null,
+              foregroundColor: dark ? Colors.white : null,
+            )
+          : null,
+    ),
     outlinedButtonTheme: const OutlinedButtonThemeData(variant: _expressive),
     textButtonTheme: const TextButtonThemeData(variant: _expressive),
     iconButtonTheme: const IconButtonThemeData(variant: _expressive),
@@ -151,7 +193,9 @@ ThemeData buildAppTheme(Brightness brightness) {
       elevation: 0,
       // Без боковых отступов карточки стоят вровень с полями.
       margin: const EdgeInsets.symmetric(vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ios ? 26 : 12),
+      ),
     ),
     // Остального (лист, диалог, вкладки, переключатель, разделители) здесь нет: значения Material 3 по умолчанию совпадают с макетом.
     inputDecorationTheme: InputDecorationTheme(
@@ -216,11 +260,12 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.select<SettingsProvider, AppAccent>((p) => p.accent);
     return MaterialApp(
       title: 'TimeServe',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
+      theme: buildAppTheme(Brightness.light, accent),
+      darkTheme: buildAppTheme(Brightness.dark, accent),
       themeMode: ThemeMode.system,
       home: const HomeScreen(),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
