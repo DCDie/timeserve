@@ -20,6 +20,7 @@ import 'services/storage_service.dart';
 import 'utils/stand_links.dart';
 import 'utils/status_colors.dart';
 import 'utils/widget_launcher.dart';
+import 'widgets/ios_glass.dart';
 
 /// Extracts the action name from a `homewidget://<action>` deep-link URI.
 /// Dart's [Uri] parser is RFC-compliant — it usually puts the segment after
@@ -115,12 +116,48 @@ void main() async {
 }
 
 ThemeData buildAppTheme(Brightness brightness) {
-  final colorScheme = ColorScheme.fromSeed(
+  var colorScheme = ColorScheme.fromSeed(
     seedColor: const Color(0xFF2196F3),
     brightness: brightness,
   );
+  final ios = isIos;
+  final dark = brightness == Brightness.dark;
+  if (ios) {
+    final card = Color(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
+    final nested = Color(dark ? 0xFF2C2C2E : 0xFFFFFFFF);
+    colorScheme = colorScheme.copyWith(
+      primary: Color(dark ? 0xFF4AA3FF : 0xFF0068D6),
+      onPrimary: dark ? Colors.black : Colors.white,
+      error: Color(dark ? 0xFFFF6961 : 0xFFD70015),
+      onError: dark ? Colors.black : Colors.white,
+      surface: card,
+      onSurface: dark ? Colors.white : Colors.black,
+      onSurfaceVariant: Color(dark ? 0xFFA5A5AC : 0xFF65656B),
+      surfaceContainerLowest: card,
+      surfaceContainerLow: card,
+      surfaceContainer: card,
+      surfaceContainerHigh: nested,
+      surfaceContainerHighest: Color(dark ? 0xFF2C2C2E : 0xFFE9E9EE),
+      outlineVariant: Color(dark ? 0x99545458 : 0x333C3C43),
+      surfaceTint: Colors.transparent,
+    );
+  }
   return ThemeData(
     colorScheme: colorScheme,
+    scaffoldBackgroundColor: ios ? Color(dark ? 0xFF000000 : 0xFFF2F2F7) : null,
+    splashFactory: ios ? NoSplash.splashFactory : null,
+    dividerTheme: ios ? const DividerThemeData(thickness: 0.5) : null,
+    // В тёмной теме кнопка темнее акцента: белый на 4AA3FF не читается.
+    filledButtonTheme: ios
+        ? FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(64, 50),
+              shape: const StadiumBorder(),
+              backgroundColor: dark ? const Color(0xFF0A6FE0) : null,
+              foregroundColor: dark ? Colors.white : null,
+            ),
+          )
+        : null,
     useMaterial3: true,
     appBarTheme: AppBarTheme(
       centerTitle: false,
@@ -137,7 +174,9 @@ ThemeData buildAppTheme(Brightness brightness) {
       elevation: 0,
       // Без боковых отступов карточки стоят вровень с полями.
       margin: const EdgeInsets.symmetric(vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ios ? 26 : 12),
+      ),
     ),
     // Остального (кнопки, FAB, лист, диалог, вкладки, переключатель,
     // разделители) здесь нет: значения Material 3 по умолчанию совпадают с макетом.

@@ -7,6 +7,7 @@ import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../utils/widget_launcher.dart';
 import '../../widgets/quick_add_hours_sheet.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/quick_add_house_sheet.dart';
 import '../../widgets/update_bar.dart';
 import '../statistics/statistics_screen.dart';
@@ -108,10 +109,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// extendBody поднимает только padding, а плавающую кнопку вложенный
+  /// Scaffold ставит по viewPadding: без этого она прячется за панелью.
+  Widget _aboveTabBar(Widget screen) => Builder(
+    builder: (context) {
+      final media = MediaQuery.of(context);
+      return MediaQuery(
+        data: media.copyWith(
+          viewPadding: media.viewPadding.copyWith(bottom: media.padding.bottom),
+        ),
+        child: screen,
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      // Содержимое прокручивается под стеклянной панелью.
+      extendBody: isIos,
+      body: isIos
+          ? _aboveTabBar(_screens[_currentIndex])
+          : _screens[_currentIndex],
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -165,6 +184,9 @@ class AppNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isIos) {
+      return GlassTabBar(currentIndex: currentIndex, onSelected: onSelected);
+    }
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _maxLabelScale(context),
       child: NavigationBar(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ios_glass.dart';
 import 'unsaved_changes_guard.dart';
 
 /// Крупная кнопка (56) для главного действия. Ширину задаёт родитель.
@@ -21,6 +22,10 @@ Future<T?> showAppSheet<T>(
     // поэтому его жест ловит сам AppSheet.
     enableDrag: false,
     showDragHandle: false,
+    // На iOS панель рисует сам AppSheet.
+    backgroundColor: isIos ? Colors.transparent : null,
+    elevation: isIos ? 0 : null,
+    barrierColor: isIos ? Colors.black.withValues(alpha: 0.3) : null,
     builder: builder,
   );
 }
@@ -49,79 +54,130 @@ class AppSheet extends StatelessWidget {
     this.listenables = const [],
   });
 
+  Widget _titleText(TextStyle? style, {TextAlign? align}) => Semantics(
+    header: true,
+    child: Text(title, style: style, textAlign: align),
+  );
+
+  Widget _closeButton(BuildContext context, {ButtonStyle? style}) => IconButton(
+    tooltip: 'Закрыть',
+    style: style,
+    icon: const Icon(Icons.close),
+    onPressed: () => Navigator.maybePop(context),
+  );
+
+  Widget _header(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Padding(
+      padding: const EdgeInsets.only(left: 16, right: 8),
+      child: Row(
+        children: [
+          Expanded(child: _titleText(Theme.of(context).textTheme.titleLarge)),
+          _closeButton(context),
+        ],
+      ),
+    ),
+  );
+
+  Widget _iosHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          _closeButton(
+            context,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              foregroundColor: theme.colorScheme.onSurface,
+              backgroundColor: theme.colorScheme.onSurface.withValues(
+                alpha: 0.08,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _titleText(
+              theme.textTheme.titleMedium?.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+              align: TextAlign.center,
+            ),
+          ),
+          // Уравновешивает кнопку слева: заголовок строго по центру.
+          const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sheet = Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _DragArea(
-              child: Column(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 4,
-                    margin: const EdgeInsets.only(top: 12),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.outline,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 16, right: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                title,
-                                style: theme.textTheme.titleLarge,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Закрыть',
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.maybePop(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                // Сверху 8: иначе подпись первого поля обрезается.
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
+    final ios = isIos;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    Widget sheet = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DragArea(
+          child: Column(
+            children: [
+              Container(
+                width: ios ? 36 : 32,
+                height: ios ? 5 : 4,
+                margin: EdgeInsets.only(top: ios ? 6 : 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outline,
+                  borderRadius: BorderRadius.circular(ios ? 2.5 : 2),
                 ),
               ),
-            ),
-            if (footer != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButtonTheme(
-                  data: FilledButtonThemeData(style: largeButtonStyle),
-                  child: footer!,
-                ),
-              ),
-          ],
+              ios ? _iosHeader(context) : _header(context),
+            ],
+          ),
         ),
-      ),
+        Flexible(
+          child: SingleChildScrollView(
+            // Сверху 8: иначе подпись первого поля обрезается.
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: FilledButtonTheme(
+              data: FilledButtonThemeData(
+                // Цвета и форму темы iOS локальная тема иначе затрёт.
+                style: ios
+                    ? largeButtonStyle.merge(theme.filledButtonTheme.style)
+                    : largeButtonStyle,
+              ),
+              child: footer!,
+            ),
+          ),
+      ],
     );
+    sheet = ios
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + keyboard),
+            child: GlassBackground(
+              radius: 38,
+              tint: theme.colorScheme.surface.withValues(alpha: 0.65),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(38),
+                child: sheet,
+              ),
+            ),
+          )
+        : Padding(
+            padding: EdgeInsets.only(bottom: keyboard),
+            child: SafeArea(top: false, child: sheet),
+          );
     if (isDirty == null) return sheet;
     return UnsavedChangesGuard(
       listenables: listenables,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'app_logo.dart';
+import 'ios_glass.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -19,6 +21,8 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final titleWidget = showLogo
         ? Row(
+            // Иначе на iOS заголовок с логотипом не встанет по центру.
+            mainAxisSize: isIos ? MainAxisSize.min : MainAxisSize.max,
             children: [
               AppLogo(
                 size: 32,
@@ -26,12 +30,70 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                 borderColor: Theme.of(context).colorScheme.outlineVariant,
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
+              Flexible(
+                fit: isIos ? FlexFit.loose : FlexFit.tight,
+                child: Text(title, overflow: TextOverflow.ellipsis),
+              ),
             ],
           )
         : Text(title, overflow: TextOverflow.ellipsis);
 
-    return AppBar(title: titleWidget, leading: leading, actions: actions);
+    if (!isIos) {
+      return AppBar(title: titleWidget, leading: leading, actions: actions);
+    }
+
+    final back =
+        leading ??
+        ((ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+                onPressed: () => Navigator.maybePop(context),
+              )
+            : null);
+    final theme = Theme.of(context);
+    return AppBar(
+      title: titleWidget,
+      centerTitle: true,
+      titleTextStyle: theme.textTheme.titleMedium?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        color: theme.colorScheme.onSurface,
+      ),
+      backgroundColor: Colors.transparent,
+      // По прозрачному фону AppBar считает тему тёмной и белит статус-бар.
+      systemOverlayStyle: theme.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      automaticallyImplyLeading: false,
+      leadingWidth: 60,
+      leading: back == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Center(
+                child: GlassBackground(
+                  child: SizedBox.square(dimension: 44, child: back),
+                ),
+              ),
+            ),
+      actions: actions == null || actions!.isEmpty
+          ? null
+          : [
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: GlassBackground(
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions!,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+    );
   }
 
   @override

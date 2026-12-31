@@ -1,0 +1,127 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+
+/// Нативное «стекло» (ios/Runner/GlassViews.swift) есть только на iOS.
+bool get isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Системная панель вкладок. Подписи и значки задаёт нативная часть.
+class GlassTabBar extends StatefulWidget {
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  const GlassTabBar({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  @override
+  State<GlassTabBar> createState() => _GlassTabBarState();
+}
+
+class _GlassTabBarState extends State<GlassTabBar> {
+  MethodChannel? _channel;
+  late bool _dark;
+  late int _tint;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final tint = theme.colorScheme.primary.toARGB32();
+    if (_channel != null) {
+      if (dark != _dark) _channel!.invokeMethod<void>('brightness', dark);
+      if (tint != _tint) _channel!.invokeMethod<void>('tint', tint);
+    }
+    _dark = dark;
+    _tint = tint;
+  }
+
+  @override
+  void didUpdateWidget(GlassTabBar old) {
+    super.didUpdateWidget(old);
+    if (old.currentIndex != widget.currentIndex) {
+      _channel?.invokeMethod<void>('select', widget.currentIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    _channel?.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  void _onCreated(int id) {
+    if (!mounted) return;
+    _channel = MethodChannel('timeserve/glass_tab_bar/$id')
+      ..setMethodCallHandler((call) async {
+        if (call.method == 'selected') {
+          widget.onSelected(call.arguments as int);
+        }
+      });
+    // Пока вид создавался, вкладка или тема могли смениться.
+    _channel!.invokeMethod<void>('select', widget.currentIndex);
+    _channel!.invokeMethod<void>('brightness', _dark);
+    _channel!.invokeMethod<void>('tint', _tint);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      // Капсула, нижний отступ системы и запас сверху под край стекла.
+      height: 76 + MediaQuery.viewPaddingOf(context).bottom,
+      child: UiKitView(
+        viewType: 'timeserve/glass_tab_bar',
+        creationParams: {
+          'index': widget.currentIndex,
+          'dark': _dark,
+          'tint': _tint,
+        },
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: _onCreated,
+      ),
+    );
+  }
+}
+
+/// Стеклянная подложка под [child]; нажатия достаются Flutter.
+class GlassBackground extends StatelessWidget {
+  final Widget child;
+
+  /// null — капсула.
+  final double? radius;
+  final Color? tint;
+
+  const GlassBackground({
+    super.key,
+    required this.child,
+    this.radius,
+    this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final argb = tint?.toARGB32();
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: UiKitView(
+              // Вид не обновляется на месте: при смене темы создаём заново.
+              key: ValueKey((dark, argb, radius)),
+              viewType: 'timeserve/glass',
+              hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+              creationParams: {'dark': dark, 'tint': argb, 'radius': radius},
+              creationParamsCodec: const StandardMessageCodec(),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
