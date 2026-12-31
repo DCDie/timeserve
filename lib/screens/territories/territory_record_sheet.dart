@@ -20,7 +20,16 @@ Future<void> showTerritoryRecordSheet(
     builder: (_) => _RecordSheet(territoryId: territoryId, record: record),
   );
   if (delete != true || record == null) return;
-  await provider.deleteTerritoryRecord(record.id, territoryId);
+  await deleteRecordWithUndo(provider, messenger, record);
+}
+
+/// Удаляет запись и предлагает «Отменить».
+Future<void> deleteRecordWithUndo(
+  TerritoryRecordsProvider provider,
+  ScaffoldMessengerState messenger,
+  TerritoryRecord record,
+) async {
+  await provider.deleteTerritoryRecord(record.id, record.territoryId);
   showUndoSnackBar(
     messenger,
     'Запись удалена',

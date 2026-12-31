@@ -5,6 +5,7 @@ import '../../models/territory_house.dart';
 import '../../models/visit.dart';
 import '../../providers/territory_houses_provider.dart';
 import '../../utils/photo_storage.dart';
+import '../../widgets/ios_glass.dart';
 import '../visits/visit_detail_screen.dart';
 import 'photo_viewer_screen.dart';
 import 'select_house_location_screen.dart';
@@ -26,14 +27,25 @@ class VisitRows extends StatelessWidget {
       children: [
         for (final visit in visits)
           ListTile(
-            leading: Icon(visitStatus(visit).icon),
+            leading: Icon(
+              visitStatus(visit).icon,
+              // Статус не красится акцентом, которым iOS красит значки строк.
+              color: isIos
+                  ? visitStatus(visit).foreground(Theme.of(context).colorScheme)
+                  : null,
+            ),
             title: Text(
               visit.personName.isEmpty ? '(без имени)' : visit.personName,
             ),
             subtitle: Text(
               '${visitStatus(visit).label} · ${dayText(visit.date)}',
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: isIos
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : null,
+            ),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -43,6 +55,35 @@ class VisitRows extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// «Ярый отказ»: на iOS строка в белой карточке.
+class RefusalSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const RefusalSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final row = SwitchListTile.adaptive(
+      contentPadding: isIos ? null : EdgeInsets.zero,
+      secondary: Icon(
+        VisitStatus.refusal.icon,
+        color: isIos
+            ? VisitStatus.refusal.foreground(Theme.of(context).colorScheme)
+            : null,
+      ),
+      title: const Text('Ярый отказ'),
+      value: value,
+      onChanged: onChanged,
+    );
+    return isIos ? RowGroup(padding: EdgeInsets.zero, children: [row]) : row;
   }
 }
 

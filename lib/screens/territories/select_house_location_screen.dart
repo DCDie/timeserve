@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/ios_glass.dart';
 
 class HouseCoordinates {
   final double latitude;
@@ -113,8 +114,40 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
     }
   }
 
+  Widget _currentButton(BuildContext context) {
+    final onPressed = _isLoadingLocation ? null : _pickCurrentLocation;
+    final icon = _isLoadingLocation
+        ? const SizedBox.square(dimension: 24, child: LoadingIndicator())
+        : const Icon(Icons.my_location);
+    const label = Text('Текущая');
+    if (!isIos) {
+      return FloatingActionButton.extended(
+        onPressed: onPressed,
+        icon: icon,
+        label: label,
+      );
+    }
+    return GlassBackground(
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(44, 50),
+          shape: const StadiumBorder(),
+          // Плитки карты светлые и в тёмной теме: цвет берётся от стекла.
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+        ),
+        onPressed: onPressed,
+        icon: icon,
+        label: label,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final attribution = RichAttributionWidget(
+      popupBackgroundColor: Theme.of(context).colorScheme.surface,
+      attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+    );
     return Scaffold(
       appBar: CustomAppBar(
         title: 'Геометка',
@@ -161,12 +194,8 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
                 ],
               ),
               // flutter_map ещё на старом material: цвета темы до него не доходят.
-              RichAttributionWidget(
-                popupBackgroundColor: Theme.of(context).colorScheme.surface,
-                attributions: [
-                  TextSourceAttribution('OpenStreetMap contributors'),
-                ],
-              ),
+              // На iOS выше полоски «Домой».
+              isIos ? SafeArea(child: attribution) : attribution,
             ],
           ),
           if (_selectedPoint == null)
@@ -192,17 +221,8 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
             ),
           Positioned(
             right: 16,
-            bottom: 96,
-            child: FloatingActionButton.extended(
-              onPressed: _isLoadingLocation ? null : _pickCurrentLocation,
-              icon: _isLoadingLocation
-                  ? const SizedBox.square(
-                      dimension: 24,
-                      child: LoadingIndicator(),
-                    )
-                  : const Icon(Icons.my_location),
-              label: const Text('Текущая'),
-            ),
+            bottom: 96 + (isIos ? MediaQuery.paddingOf(context).bottom : 0),
+            child: _currentButton(context),
           ),
         ],
       ),

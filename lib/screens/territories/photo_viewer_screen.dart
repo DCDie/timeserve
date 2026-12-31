@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../utils/photo_storage.dart';
+import '../../widgets/custom_app_bar.dart';
+import '../../widgets/ios_glass.dart';
 
 class PhotoViewerScreen extends StatefulWidget {
   final List<String> photoPaths;
@@ -35,10 +38,30 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('${_currentIndex + 1} / ${widget.photoPaths.length}'),
-      ),
+    final title = Text('${_currentIndex + 1} / ${widget.photoPaths.length}');
+    final screen = Scaffold(
+      backgroundColor: isIos ? Colors.black : null,
+      appBar: isIos
+          ? AppBar(
+              title: title,
+              centerTitle: true,
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              systemOverlayStyle: SystemUiOverlayStyle.light,
+              leadingWidth: 60,
+              leading: const Padding(
+                padding: EdgeInsets.only(left: 16),
+                child: Center(
+                  child: GlassBackground(
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: AppBackButton(),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : AppBar(title: title),
       body: PageView.builder(
         controller: _pageController,
         itemCount: widget.photoPaths.length,
@@ -58,5 +81,12 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
         },
       ),
     );
+    // Фон всегда чёрный: стекло и значок берутся из тёмной темы.
+    return isIos
+        ? Theme(
+            data: ThemeData(brightness: Brightness.dark),
+            child: screen,
+          )
+        : screen;
   }
 }

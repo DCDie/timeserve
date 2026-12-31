@@ -147,33 +147,72 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
     );
     final tab = _tabs.index;
 
+    final title = 'Участок ${territory.fieldNumber}';
+    final addHouse = PrimaryAction(
+      icon: Icons.add,
+      label: 'Дом',
+      tooltip: 'Добавить дом',
+      onPressed: () => _push(
+        EditTerritoryHouseScreen(
+          territoryId: territory.id,
+          territoryFieldNumber: territory.fieldNumber,
+        ),
+      ),
+    );
+    Widget houseRow(int i) => _houseRow(
+      territory,
+      shown[i],
+      apartments[shown[i].id]?.length ?? 0,
+      statusOf(shown[i]),
+      visits[shown[i].id] ?? const [],
+    );
+    final chips = [
+      for (final filter in _HouseFilter.values)
+        ChoiceChip(
+          label: Text(filter.label),
+          selected: _filter == filter,
+          onSelected: (_) => setState(() => _filter = filter),
+        ),
+    ];
+
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Участок ${territory.fieldNumber}',
+        title: title,
+        largeTitle: true,
+        primaryAction: tab == 0 ? addHouse : null,
         actions: [
           PopupMenuButton<VoidCallback>(
             tooltip: 'Меню участка',
             onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              PopupMenuItem(
+            itemBuilder: (menu) => [
+              appMenuItem(
+                menu,
                 value: () => exportTerritory(context, territory),
-                child: const Text('Экспорт'),
+                icon: Icons.ios_share,
+                label: 'Экспорт',
               ),
-              PopupMenuItem(
+              appMenuItem(
+                menu,
                 value: () => _edit(territory),
-                child: const Text('Править'),
+                icon: Icons.edit_outlined,
+                label: 'Править',
               ),
-              PopupMenuItem(
+              appMenuItem(
+                menu,
                 value: () => _delete(territory),
-                child: const Text('Удалить участок'),
+                icon: Icons.delete_outline,
+                label: 'Удалить участок',
+                destructive: true,
               ),
             ],
           ),
         ],
       ),
+      extendBodyBehindAppBar: isIos,
       body: ContentWidth(
         child: CustomScrollView(
           slivers: [
+            if (isIos) SliverToBoxAdapter(child: LargeTitle(title)),
             SliverList.list(
               children: [
                 Padding(
@@ -213,17 +252,12 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final filter in _HouseFilter.values)
-                        ChoiceChip(
-                          label: Text(filter.label),
-                          selected: _filter == filter,
-                          onSelected: (_) => setState(() => _filter = filter),
-                        ),
-                    ],
-                  ),
+                  child: isIos
+                      ? SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(spacing: 8, children: chips),
+                        )
+                      : Wrap(spacing: 8, children: chips),
                 ),
               ),
               if (shown.isEmpty)
@@ -233,18 +267,25 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                     child: Text('Нет домов', textAlign: TextAlign.center),
                   ),
                 )
+              else if (isIos)
+                SliverList.builder(
+                  itemCount: shown.length,
+                  itemBuilder: (_, i) => RowCard(
+                    isFirst: i == 0,
+                    isLast: i == shown.length - 1,
+                    child: SwipeToDelete(
+                      key: ValueKey(shown[i].id),
+                      onDelete: () => _deleteHouse(shown[i]),
+                      child: houseRow(i),
+                    ),
+                  ),
+                )
               else
                 SliverList.separated(
                   itemCount: shown.length,
                   separatorBuilder: (_, _) =>
                       const Divider(height: 1, indent: 16),
-                  itemBuilder: (context, i) => _houseRow(
-                    territory,
-                    shown[i],
-                    apartments[shown[i].id]?.length ?? 0,
-                    statusOf(shown[i]),
-                    visits[shown[i].id] ?? const [],
-                  ),
+                  itemBuilder: (context, i) => houseRow(i),
                 ),
             ] else if (tab == 1)
               SliverList.list(
@@ -269,16 +310,24 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                   RowGroup(
                     children: [
                       for (final record in records)
-                        ListTile(
-                          title: Text(dayText(record.date)),
-                          subtitle: (record.notes ?? '').isEmpty
-                              ? null
-                              : Text(record.notes!),
-                          trailing: const Icon(Icons.edit_outlined),
-                          onTap: () => showTerritoryRecordSheet(
-                            context,
-                            territoryId: territory.id,
-                            record: record,
+                        SwipeToDelete(
+                          key: ValueKey(record.id),
+                          onDelete: () => deleteRecordWithUndo(
+                            context.read<TerritoryRecordsProvider>(),
+                            ScaffoldMessenger.of(context),
+                            record,
+                          ),
+                          child: ListTile(
+                            title: Text(dayText(record.date)),
+                            subtitle: (record.notes ?? '').isEmpty
+                                ? null
+                                : Text(record.notes!),
+                            trailing: const Icon(Icons.edit_outlined),
+                            onTap: () => showTerritoryRecordSheet(
+                              context,
+                              territoryId: territory.id,
+                              record: record,
+                            ),
                           ),
                         ),
                     ],
@@ -328,23 +377,15 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                   ),
                 ],
               ),
-            const SliverPadding(padding: EdgeInsets.only(bottom: 96)),
+            SliverPadding(
+              padding: EdgeInsets.only(
+                bottom: isIos ? 16 + tabBarInset(context) : 96,
+              ),
+            ),
           ],
         ),
       ),
-      floatingActionButton: tab == 0
-          ? FloatingActionButton.extended(
-              tooltip: 'Добавить дом',
-              onPressed: () => _push(
-                EditTerritoryHouseScreen(
-                  territoryId: territory.id,
-                  territoryFieldNumber: territory.fieldNumber,
-                ),
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text('Дом'),
-            )
-          : null,
+      floatingActionButton: tab == 0 ? addHouse.fab : null,
     );
   }
 
@@ -396,10 +437,11 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
           PopupMenuButton<VoidCallback>(
             tooltip: 'Меню: $title',
             onSelected: (action) => action(),
-            itemBuilder: (_) => [
+            itemBuilder: (menu) => [
               // AddVisitScreen не даёт второе посещение того же дома.
               if (visits.isEmpty)
-                PopupMenuItem(
+                appMenuItem(
+                  menu,
                   value: () => _push(
                     AddVisitScreen(
                       initialPersonName:
@@ -411,11 +453,15 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                       source: VisitSource.house,
                     ),
                   ),
-                  child: const Text('Добавить посещение'),
+                  icon: Icons.person_add_alt_1,
+                  label: 'Добавить посещение',
                 ),
-              PopupMenuItem(
+              appMenuItem(
+                menu,
                 value: () => _deleteHouse(house),
-                child: const Text('Удалить'),
+                icon: Icons.delete_outline,
+                label: 'Удалить',
+                destructive: true,
               ),
             ],
           ),

@@ -14,6 +14,9 @@ import '../../widgets/custom_app_bar.dart';
 import '../../utils/photo_storage.dart';
 import '../../utils/status_colors.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/ios_controls.dart';
+import '../../widgets/ios_glass.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/save_bar.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 import 'select_house_location_screen.dart';
@@ -233,6 +236,9 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
     }
   }
 
+  Widget _card(Widget row) =>
+      isIos ? RowGroup(padding: EdgeInsets.zero, children: [row]) : row;
+
   Widget _buildPreviewMap() {
     final hasMarker = _latitude != null && _longitude != null;
     final markerPoint = hasMarker ? LatLng(_latitude!, _longitude!) : null;
@@ -245,7 +251,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
         : 12;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(isIos ? 26 : 12),
       child: SizedBox(
         height: 220,
         child: Stack(
@@ -536,14 +542,15 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
               PopupMenuButton<VoidCallback>(
                 tooltip: 'Меню',
                 onSelected: (action) => action(),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
+                itemBuilder: (menu) => [
+                  appMenuItem(
+                    menu,
                     value: _delete,
-                    child: Text(
-                      widget.house!.unitType == HouseUnitType.house
-                          ? 'Удалить дом'
-                          : 'Удалить квартиру',
-                    ),
+                    icon: Icons.delete_outline,
+                    label: widget.house!.unitType == HouseUnitType.house
+                        ? 'Удалить дом'
+                        : 'Удалить квартиру',
+                    destructive: true,
                   ),
                 ],
               ),
@@ -701,14 +708,16 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     },
                   ),
                   const SizedBox(height: 8),
-                  SwitchListTile.adaptive(
-                    value: _isHardRefusal,
-                    onChanged: (value) {
-                      setState(() {
-                        _isHardRefusal = value;
-                      });
-                    },
-                    title: const Text('Ярый отказ'),
+                  _card(
+                    SwitchListTile.adaptive(
+                      value: _isHardRefusal,
+                      onChanged: (value) {
+                        setState(() {
+                          _isHardRefusal = value;
+                        });
+                      },
+                      title: const Text('Ярый отказ'),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Column(

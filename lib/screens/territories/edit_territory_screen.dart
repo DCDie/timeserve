@@ -7,6 +7,7 @@ import '../../models/territory.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../utils/photo_storage.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/ios_controls.dart';
 import '../../widgets/save_bar.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 import 'territory_common.dart';
@@ -156,10 +157,13 @@ class _EditTerritoryScreenState extends State<EditTerritoryScreen> {
               PopupMenuButton<VoidCallback>(
                 tooltip: 'Меню участка',
                 onSelected: (action) => action(),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
+                itemBuilder: (menu) => [
+                  appMenuItem(
+                    menu,
                     value: _delete,
-                    child: const Text('Удалить участок'),
+                    icon: Icons.delete_outline,
+                    label: 'Удалить участок',
+                    destructive: true,
                   ),
                 ],
               ),

@@ -12,6 +12,9 @@ import '../../services/storage_service.dart';
 import '../../utils/maps_launcher.dart';
 import '../../utils/photo_storage.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/ios_glass.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/status_label.dart';
 
 /// «Дом 12», «Квартира 9». Метки свободные: слово добавляется только к номеру.
@@ -153,14 +156,9 @@ Future<bool> deleteTerritoryWithConfirm(
 /// Сообщение диалогом: snackbar из-под листа не виден.
 Future<void> showNotice(BuildContext context, String text) => showDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
+  builder: (context) => AppDialog(
     content: Text(text),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Понятно'),
-      ),
-    ],
+    actions: [DialogAction('Понятно', () => Navigator.pop(context))],
   ),
 );
 
@@ -182,28 +180,40 @@ Future<void> openRoute(
   }
 }
 
-/// Камера или галерея; возвращает имя сохранённого файла.
-Future<String?> pickPhoto(BuildContext context, String prefix) async {
-  final source = await showModalBottomSheet<ImageSource>(
+/// Лист «Камера / Галерея».
+Future<ImageSource?> pickImageSource(BuildContext context) {
+  List<Widget> rows(BuildContext context) => [
+    ListTile(
+      leading: const Icon(Icons.camera_alt),
+      title: const Text('Камера'),
+      onTap: () => Navigator.pop(context, ImageSource.camera),
+    ),
+    ListTile(
+      leading: const Icon(Icons.photo_library),
+      title: const Text('Галерея'),
+      onTap: () => Navigator.pop(context, ImageSource.gallery),
+    ),
+  ];
+  if (isIos) {
+    return showAppSheet<ImageSource>(
+      context,
+      builder: (context) => AppSheet(
+        title: 'Добавить фото',
+        children: [RowGroup(padding: EdgeInsets.zero, children: rows(context))],
+      ),
+    );
+  }
+  return showModalBottomSheet<ImageSource>(
     context: context,
     builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.camera_alt),
-            title: const Text('Камера'),
-            onTap: () => Navigator.pop(context, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library),
-            title: const Text('Галерея'),
-            onTap: () => Navigator.pop(context, ImageSource.gallery),
-          ),
-        ],
-      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: rows(context)),
     ),
   );
+}
+
+/// Камера или галерея; возвращает имя сохранённого файла.
+Future<String?> pickPhoto(BuildContext context, String prefix) async {
+  final source = await pickImageSource(context);
   if (source == null) return null;
   try {
     final image = await ImagePicker().pickImage(source: source);
