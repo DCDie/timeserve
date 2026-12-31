@@ -4,7 +4,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../widgets/custom_app_bar.dart';
-import '../../utils/status_colors.dart';
 
 class HouseCoordinates {
   final double latitude;
@@ -156,10 +155,10 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
                       point: _selectedPoint!,
                       width: 44,
                       height: 44,
-                      child: const Icon(
+                      child: Icon(
                         Icons.location_on,
                         size: 44,
-                        color: Colors.red,
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
                 ],
@@ -179,8 +178,7 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
               child: IgnorePointer(
                 child: Center(
                   child: Material(
-                    color: Theme.of(context).colorScheme.fieldFill,
-                    elevation: 2,
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(8),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(
