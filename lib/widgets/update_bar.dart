@@ -98,7 +98,7 @@ class _UpdateBarState extends State<UpdateBar> with WidgetsBindingObserver {
       container: true,
       liveRegion: true,
       child: Material(
-        color: colors.secondaryContainer,
+        color: colors.surfaceContainerHigh,
         child: SafeArea(
           top: false,
           bottom: false,
@@ -120,9 +120,9 @@ class _UpdateBarState extends State<UpdateBar> with WidgetsBindingObserver {
                             _downloading
                                 ? 'Скачиваю обновление…'
                                 : 'Доступна версия $_version',
-                            style: TextStyle(color: colors.onSecondaryContainer),
+                            style: TextStyle(color: colors.onSurface),
                           ),
-                          FilledButton(
+                          FilledButton.tonal(
                             onPressed: _downloading ? null : _update,
                             child: const Text('Обновить'),
                           ),
@@ -131,7 +131,7 @@ class _UpdateBarState extends State<UpdateBar> with WidgetsBindingObserver {
                     ),
                     IconButton(
                       tooltip: 'Позже',
-                      color: colors.onSecondaryContainer,
+                      color: colors.onSurfaceVariant,
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(() => _dismissed = true),
                     ),

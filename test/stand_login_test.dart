@@ -401,6 +401,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          Provider.value(value: storage),
           ChangeNotifierProvider.value(value: settings),
           ChangeNotifierProvider.value(value: bookings),
           ChangeNotifierProvider.value(value: auth),
