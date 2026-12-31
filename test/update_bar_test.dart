@@ -124,6 +124,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          Provider.value(value: storage),
           ChangeNotifierProvider.value(value: settings),
           ChangeNotifierProvider(
             create: (_) => StandAuthProvider(settings, bookings),
@@ -141,7 +142,7 @@ void main() {
     await tester.pump();
   }
 
-  final checkButton = find.widgetWithText(TextButton, 'Проверить обновления');
+  final checkButton = find.widgetWithIcon(ListTile, Icons.system_update_outlined);
 
   testWidgets('проверка по кнопке возвращает панель после «Позже»', (
     tester,
@@ -159,12 +160,12 @@ void main() {
     await tester.tap(checkButton);
     await tester.pump();
     expect(calls.last, 'check true');
-    expect(tester.widget<TextButton>(checkButton).onPressed, isNull);
+    expect(tester.widget<ListTile>(checkButton).onTap, isNull);
     done.complete('1.0.42');
     await tester.pump();
     await tester.pump();
     expect(find.text('Доступна версия 1.0.42'), findsOneWidget);
-    expect(tester.widget<TextButton>(checkButton).onPressed, isNotNull);
+    expect(tester.widget<ListTile>(checkButton).onTap, isNotNull);
 
     // Та же версия второй раз.
     await tester.tap(find.byTooltip('Позже'));

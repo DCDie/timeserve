@@ -15,6 +15,12 @@ class SettingsProvider with ChangeNotifier {
   int? get yearlyHourGoal => _settings.yearlyHourGoal;
   String get serviceTypeName => _settings.serviceTypeName;
 
+  /// После замены записей из копии.
+  void reload() {
+    _settings = _storageService.getUserSettings();
+    notifyListeners();
+  }
+
   Future<void> updateServiceType(ServiceType serviceType) async {
     _settings.serviceType = serviceType;
     await _storageService.saveUserSettings(_settings);
