@@ -67,9 +67,8 @@ class LargeTitle extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        toolbar
-            ? MediaQuery.paddingOf(context).top
-            : MediaQuery.viewPaddingOf(context).top + 4,
+        // Scaffold кладёт сюда вырез вместе с шапкой, viewPadding обнуляет.
+        MediaQuery.paddingOf(context).top - (toolbar ? 0 : _height - 4),
         16,
         8,
       ),
@@ -97,6 +96,8 @@ class LargeTitle extends StatelessWidget {
   }
 }
 
+const _height = 64.0;
+
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   final String title;
   final List<Widget>? actions;
@@ -121,7 +122,7 @@ class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   State<CustomAppBar> createState() => _CustomAppBarState();
 
   @override
-  Size get preferredSize => const Size.fromHeight(64);
+  Size get preferredSize => const Size.fromHeight(_height);
 }
 
 class _CustomAppBarState extends State<CustomAppBar> {

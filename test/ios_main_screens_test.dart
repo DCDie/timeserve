@@ -250,4 +250,19 @@ void main() {
     expect(find.byTooltip('Плюс час'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Статистика и Настройки: заголовок ниже выреза', (tester) async {
+    for (final screen in const [StatisticsScreen(), SettingsScreen()]) {
+      await pump(tester, screen);
+      tester.view
+        ..padding = const FakeViewPadding(top: 59)
+        ..viewPadding = const FakeViewPadding(top: 59);
+      await tester.pumpAndSettle();
+      final title = find.descendant(
+        of: find.byType(LargeTitle),
+        matching: find.byType(Text),
+      );
+      expect(tester.getTopLeft(title).dy, closeTo(63, 0.1));
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
