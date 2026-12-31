@@ -17,9 +17,22 @@ class VisitsProvider with ChangeNotifier {
   String _currentMonthNote = '';
   int _currentYearReturnVisits = 0;
   int _currentYearStudies = 0;
+  List<String> _currentMonthStudyNames = [];
 
   VisitsProvider(this._storageService) {
+    _storageService.visitRecordsRevision.addListener(_onVisitRecordsChanged);
     loadVisits();
+  }
+
+  @override
+  void dispose() {
+    _storageService.visitRecordsRevision.removeListener(_onVisitRecordsChanged);
+    super.dispose();
+  }
+
+  void _onVisitRecordsChanged() {
+    _updateStatisticsForSelectedMonth();
+    notifyListeners();
   }
 
   List<Visit> get visits => _visits;
@@ -32,6 +45,12 @@ class VisitsProvider with ChangeNotifier {
   String get currentMonthNote => _currentMonthNote;
   int get currentYearReturnVisits => _currentYearReturnVisits;
   int get currentYearStudies => _currentYearStudies;
+
+  /// Имена из автоподсчёта за выбранный месяц, даже если число задано вручную.
+  List<String> get currentMonthStudyNames => _currentMonthStudyNames;
+
+  bool hasManualStudies(DateTime month) => _storageService
+      .hasManualStudiesOverrideForMonth(month.year, month.month);
 
   /// Установить выбранный месяц и обновить статистику
   void setSelectedMonth(DateTime month) {
@@ -50,6 +69,13 @@ class VisitsProvider with ChangeNotifier {
       _selectedMonth.year,
       _selectedMonth.month,
     );
+    _currentMonthStudyNames = [
+      for (final visit in _storageService.getAutoStudyVisitsForMonth(
+        _selectedMonth.year,
+        _selectedMonth.month,
+      ))
+        visit.personName,
+    ];
     // Show the total DHD credit (manual monthly + per-day entries) as
     // raw, uncapped value — the cap only affects the hours total.
     _currentMonthHourCredit = _storageService.getCreditHoursForMonth(
@@ -84,6 +110,12 @@ class VisitsProvider with ChangeNotifier {
   Future<void> setManualStudies(DateTime month, int value) async {
     if (value < 0) throw ArgumentError('Manual studies cannot be negative');
     await _storageService.setManualStudiesForMonth(month.year, month.month, value);
+    _updateStatisticsForSelectedMonth();
+    notifyListeners();
+  }
+
+  Future<void> clearManualStudies(DateTime month) async {
+    await _storageService.clearManualStudiesForMonth(month.year, month.month);
     _updateStatisticsForSelectedMonth();
     notifyListeners();
   }

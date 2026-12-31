@@ -25,6 +25,14 @@ class TerritoriesProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  Territory? territoryByNumber(String number, {String? exceptId}) {
+    final wanted = number.trim();
+    for (final t in _territories) {
+      if (t.id != exceptId && t.fieldNumber.trim() == wanted) return t;
+    }
+    return null;
+  }
+
   Future<void> addTerritory(Territory territory) async {
     await _storageService.addTerritory(territory);
     await loadTerritories();

@@ -230,7 +230,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     );
     if (!mounted || result == null) return;
 
-    await context.read<TerritoryHousesProvider>().addApartmentsRange(
+    final added = await context.read<TerritoryHousesProvider>().addApartmentsRange(
       parentHouseId: _house.id,
       territoryId: _house.territoryId,
       language: _house.language,
@@ -239,10 +239,9 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     );
     if (!mounted) return;
     setState(() {});
-    final count = result.to - result.from + 1;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('Добавлено квартир: $count')));
+    ).showSnackBar(SnackBar(content: Text('Добавлено квартир: ${added.created}')));
   }
 
   @override

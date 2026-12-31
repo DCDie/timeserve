@@ -454,6 +454,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
       isHardRefusal: _isHardRefusal,
       parentHouseId: widget.house?.parentHouseId ?? widget.parentHouseId,
       photoPaths: _photoPaths,
+      notHomeAt: widget.house?.notHomeAt,
     );
 
     final provider = context.read<TerritoryHousesProvider>();
@@ -490,7 +491,8 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
 
     if (!mounted) return;
     Navigator.pop(context, true);
-    final isHouse = _unitType == HouseUnitType.house;
+    // Хранилище могло оставить тип «дом», если у него есть квартиры.
+    final isHouse = payload.unitType == HouseUnitType.house;
     final message = widget.isEditMode
         ? (isHouse ? 'Дом обновлён' : 'Квартира обновлена')
         : createdApartments > 0

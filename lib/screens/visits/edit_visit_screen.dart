@@ -74,6 +74,8 @@ class _EditVisitScreenState extends State<EditVisitScreen> {
         territoryFieldNumberSnapshot: widget.visit.territoryFieldNumberSnapshot,
         houseLabelSnapshot: widget.visit.houseLabelSnapshot,
         visitSource: widget.visit.visitSource,
+        phone: widget.visit.phone,
+        nextMeeting: widget.visit.nextMeeting,
       );
 
       await context.read<VisitsProvider>().updateVisit(updatedVisit);

@@ -1,6 +1,10 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
-import '../../utils/status_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/hours_provider.dart';
+import '../../providers/visits_provider.dart';
 import '../../utils/widget_launcher.dart';
 import '../../widgets/quick_add_hours_sheet.dart';
 import '../../widgets/quick_add_house_sheet.dart';
@@ -18,15 +22,15 @@ class HomeScreen extends StatefulWidget {
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
-  
+
   static _HomeScreenState? _instance;
-  
+
   static void changeTab(int index) {
     _instance?.changeTab(index);
   }
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _currentIndex = 2; // Start on Hours screen
 
   final List<Widget> _screens = [
@@ -36,7 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const TerritoriesScreen(),
     const SettingsScreen(),
   ];
-  
+
   void changeTab(int index) {
     if (mounted) {
       setState(() {
@@ -49,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     HomeScreen._instance = this;
+    WidgetsBinding.instance.addObserver(this);
     WidgetLauncher.pendingAction.addListener(_handlePendingWidgetAction);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _handlePendingWidgetAction();
@@ -57,11 +62,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     WidgetLauncher.pendingAction.removeListener(_handlePendingWidgetAction);
     if (HomeScreen._instance == this) {
       HomeScreen._instance = null;
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // За ночь в фоне наступил новый день.
+    final hours = context.read<HoursProvider>();
+    if (hours.refreshToday()) {
+      context.read<VisitsProvider>().setSelectedMonth(hours.selectedMonth);
+    }
   }
 
   void _handlePendingWidgetAction() {
@@ -79,18 +95,14 @@ class _HomeScreenState extends State<HomeScreen> {
           QuickAddHoursSheet.show(context);
           break;
         case 'quick_add_territory':
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const AddTerritoryScreen(),
-            ),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const AddTerritoryScreen()));
           break;
         case 'quick_add_visit':
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const AddVisitScreen(),
-            ),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const AddVisitScreen()));
           break;
       }
     });
@@ -100,59 +112,73 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _screens[_currentIndex],
-      // shortcut: подписи вкладок растут только до 1.0, иначе пять не влезают;
-      // убрать, если вкладок станет меньше.
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const UpdateBar(),
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.0,
-            child: BottomNavigationBar(
-              currentIndex: _currentIndex,
-              onTap: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
-              type: BottomNavigationBarType.fixed,
-              selectedItemColor: Theme.of(context).colorScheme.primary,
-              unselectedItemColor: Theme.of(context).colorScheme.mutedText,
-              // Все пять подписей целиком на ширине 375.
-              selectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
-              unselectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.bar_chart_outlined),
-                  activeIcon: Icon(Icons.bar_chart),
-                  label: 'Статистика',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.person_outline),
-                  activeIcon: Icon(Icons.person),
-                  label: 'Посещения',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.access_time_outlined),
-                  activeIcon: Icon(Icons.access_time),
-                  label: 'Главное',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.public_outlined),
-                  activeIcon: Icon(Icons.public),
-                  label: 'Участки',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.settings_outlined),
-                  activeIcon: Icon(Icons.settings),
-                  label: 'Настройки',
-                ),
-              ],
-            ),
-          ),
+          AppNavigationBar(currentIndex: _currentIndex, onSelected: changeTab),
         ],
       ),
     );
   }
 }
 
+class AppNavigationBar extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  const AppNavigationBar({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  static const _tabs = [
+    ('Статистика', Icons.bar_chart_outlined, Icons.bar_chart),
+    ('Посещения', Icons.group_outlined, Icons.group),
+    ('Главное', Icons.schedule_outlined, Icons.schedule),
+    ('Участки', Icons.map_outlined, Icons.map),
+    ('Настройки', Icons.settings_outlined, Icons.settings),
+  ];
+
+  /// Крупный шрифт растёт до 1.3, но не дальше, чем самая длинная подпись
+  /// помещается в свою пятую часть панели: иначе слово рвётся посередине.
+  double _maxLabelScale(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style.merge(
+      Theme.of(context).navigationBarTheme.labelTextStyle?.resolve({}),
+    );
+    var widest = 1.0;
+    for (final (label, _, _) in _tabs) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    final padding = MediaQuery.paddingOf(context);
+    final slot =
+        (MediaQuery.sizeOf(context).width - padding.horizontal) / _tabs.length;
+    // Запас в пиксель на округление.
+    return math.min(1.3, (slot - 1) / widest);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxLabelScale(context),
+      child: NavigationBar(
+        selectedIndex: currentIndex,
+        onDestinationSelected: onSelected,
+        destinations: [
+          for (final (label, icon, selectedIcon) in _tabs)
+            NavigationDestination(
+              icon: Icon(icon),
+              selectedIcon: Icon(selectedIcon),
+              label: label,
+            ),
+        ],
+      ),
+    );
+  }
+}

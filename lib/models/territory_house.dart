@@ -55,6 +55,9 @@ class TerritoryHouse extends HiveObject {
   @HiveField(10)
   List<String> photoPaths;
 
+  @HiveField(11)
+  DateTime? notHomeAt;
+
   TerritoryHouse({
     required this.territoryId,
     required this.unitType,
@@ -65,6 +68,7 @@ class TerritoryHouse extends HiveObject {
     this.language = HouseLanguage.ru,
     this.isHardRefusal = false,
     this.parentHouseId,
+    this.notHomeAt,
     String? id,
     List<String>? photoPaths,
   })  : photoPaths = photoPaths ?? [],

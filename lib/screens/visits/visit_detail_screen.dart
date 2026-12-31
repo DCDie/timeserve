@@ -48,6 +48,9 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
     final lastReturnVisitDate = context
         .read<StorageService>()
         .getLastReturnVisitDate(visit.id);
+    final source = isFromHouse
+        ? context.read<StorageService>().getVisitSourceLabel(visit)
+        : null;
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -176,12 +179,10 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                             ],
                           ),
                         ],
-                        if (isFromHouse &&
-                            visit.territoryFieldNumberSnapshot != null &&
-                            visit.houseLabelSnapshot != null) ...[
+                        if (source != null) ...[
                           const SizedBox(height: 12),
                           Text(
-                            'Источник: участок ${visit.territoryFieldNumberSnapshot} / ${visit.houseLabelSnapshot}',
+                            'Источник: $source',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: colors.mutedText),
                           ),

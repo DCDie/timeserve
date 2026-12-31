@@ -13,11 +13,16 @@ class HoursProvider with ChangeNotifier {
   DateTime? _timerStartTime;
   Timer? _timer;
 
+  final DateTime Function() _now;
+
+  // Last known calendar day, see refreshToday
+  late DateTime _today;
+
   // Selected month for statistics (defaults to current month)
-  DateTime _selectedMonth = DateTime.now();
+  late DateTime _selectedMonth;
 
   // Selected day for filtering entries (defaults to today)
-  DateTime _selectedDay = DateTime.now();
+  late DateTime _selectedDay;
 
   // Cached statistics
   double _currentMonthHours = 0.0;
@@ -28,7 +33,11 @@ class HoursProvider with ChangeNotifier {
   int _currentMonthBooklets = 0;
   int _currentMonthInvitations = 0;
 
-  HoursProvider(this._storageService) {
+  HoursProvider(this._storageService, {DateTime Function()? now})
+    : _now = now ?? DateTime.now {
+    _today = _dayOf(_now());
+    _selectedDay = _today;
+    _selectedMonth = DateTime(_today.year, _today.month);
     // Таймер переживает выгрузку приложения системой.
     final storedStart = _storageService.timerStart;
     if (storedStart != null) {
@@ -114,7 +123,7 @@ class HoursProvider with ChangeNotifier {
     _updateStatisticsForSelectedMonth();
 
     // Обновляем выбранный день при смене месяца
-    final now = DateTime.now();
+    final now = _now();
     if (now.year == _selectedMonth.year && now.month == _selectedMonth.month) {
       // Если сегодня в новом месяце, выбираем сегодня
       _selectedDay = DateTime(now.year, now.month, now.day);
@@ -136,6 +145,26 @@ class HoursProvider with ChangeNotifier {
       _updateStatisticsForSelectedMonth();
     }
     notifyListeners();
+  }
+
+  static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Вызывать при возврате в приложение: если наступил новый день, а выбран был
+  /// прежний «сегодня», выбор переезжает на новый. true — сменился выбранный
+  /// месяц, и VisitsProvider.setSelectedMonth(selectedMonth) должен вызвать
+  /// вызывающий.
+  bool refreshToday() {
+    final today = _dayOf(_now());
+    if (today == _today) return false;
+    final wasToday = _selectedDay == _today;
+    _today = today;
+    if (!wasToday) {
+      notifyListeners();
+      return false;
+    }
+    final month = _selectedMonth;
+    setSelectedDay(today);
+    return _selectedMonth != month;
   }
 
   /// Обновить статистику для выбранного месяца

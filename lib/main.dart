@@ -122,24 +122,56 @@ ThemeData buildAppTheme(Brightness brightness) {
   return ThemeData(
     colorScheme: colorScheme,
     useMaterial3: true,
-    appBarTheme: const AppBarTheme(centerTitle: false),
+    appBarTheme: AppBarTheme(
+      centerTitle: false,
+      toolbarHeight: 64,
+      backgroundColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.scrolledUnder)
+            ? colorScheme.surfaceContainer
+            : colorScheme.surface,
+      ),
+      foregroundColor: colorScheme.onSurface,
+      scrolledUnderElevation: 0,
+    ),
     cardTheme: CardThemeData(
       elevation: 0,
       // Без боковых отступов карточки стоят вровень с полями.
       margin: const EdgeInsets.symmetric(vertical: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
+    // Остального (кнопки, FAB, лист, диалог, вкладки, переключатель,
+    // разделители) здесь нет: значения Material 3 по умолчанию совпадают с макетом.
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      filled: true,
-      fillColor: colorScheme.fieldFill,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      style: ElevatedButton.styleFrom(elevation: 0),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 80,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 12,
+          height: 16 / 12,
+          fontWeight: FontWeight.w500,
+          // Без разрядки все пять подписей входят в 320 px.
+          letterSpacing: 0,
+          color: states.contains(WidgetState.selected)
+              ? colorScheme.onSurface
+              : colorScheme.onSurfaceVariant,
+        ),
       ),
+    ),
+    chipTheme: const ChipThemeData(showCheckmark: false),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    listTileTheme: const ListTileThemeData(
+      contentPadding: EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: 56,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      linearMinHeight: 8,
+      borderRadius: BorderRadius.circular(4),
+      linearTrackColor: colorScheme.secondaryContainer,
     ),
   );
 }
@@ -214,45 +246,45 @@ class StorageInitializationErrorApp extends StatelessWidget {
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),
       themeMode: ThemeMode.system,
-      home: Builder(builder: (context) => Scaffold(
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 56,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  error.userTitle,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 56,
+                    color: Theme.of(context).colorScheme.error,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  error.userMessage,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 24),
-                SelectableText(
-                  error.toString(),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.mutedText,
+                  const SizedBox(height: 16),
+                  Text(
+                    error.userTitle,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    error.userMessage,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 24),
+                  SelectableText(
+                    error.toString(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.mutedText,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

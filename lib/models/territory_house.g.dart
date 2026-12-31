@@ -28,13 +28,14 @@ class TerritoryHouseAdapter extends TypeAdapter<TerritoryHouse> {
       parentHouseId: fields[9] as String?,
       id: fields[8] as String?,
       photoPaths: (fields[10] as List?)?.cast<String>(),
+      notHomeAt: fields[11] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TerritoryHouse obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.territoryId)
       ..writeByte(1)
@@ -56,7 +57,9 @@ class TerritoryHouseAdapter extends TypeAdapter<TerritoryHouse> {
       ..writeByte(9)
       ..write(obj.parentHouseId)
       ..writeByte(10)
-      ..write(obj.photoPaths);
+      ..write(obj.photoPaths)
+      ..writeByte(11)
+      ..write(obj.notHomeAt);
   }
 
   @override

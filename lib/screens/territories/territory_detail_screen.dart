@@ -190,10 +190,6 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final territory = _currentTerritory ?? widget.territory;
-    final lastRecordDate = context
-        .read<StorageService>()
-        .getLastTerritoryRecordDate(territory.id);
-
     return Scaffold(
       appBar: CustomAppBar(
         title: 'Участок ${territory.fieldNumber}',
@@ -230,6 +226,9 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen> {
           builder: (context, recordsProvider, housesProvider, child) {
             final records = recordsProvider.territoryRecords;
             final houses = housesProvider.houses;
+            final lastRecordDate = context
+                .read<StorageService>()
+                .getLastTerritoryRecordDate(territory.id);
             final visitsByHouseId = <String, List<Visit>>{};
             for (final visit in context.read<StorageService>().getAllVisits()) {
               final houseId = visit.houseId;

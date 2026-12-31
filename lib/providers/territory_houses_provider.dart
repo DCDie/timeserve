@@ -53,6 +53,23 @@ int compareHouseLabels(String a, String b) {
   return left.length.compareTo(right.length);
 }
 
+String _labelKey(String label) => label.trim().toLowerCase();
+
+/// Какие номера диапазона будут созданы, а какие уже есть (для предпросмотра).
+({List<int> added, List<int> skipped}) planApartmentRange(
+  Iterable<String> existingLabels,
+  int from,
+  int to,
+) {
+  final existing = existingLabels.map(_labelKey).toSet();
+  final added = <int>[];
+  final skipped = <int>[];
+  for (var i = from; i <= to; i++) {
+    (existing.contains('$i') ? skipped : added).add(i);
+  }
+  return (added: added, skipped: skipped);
+}
+
 class TerritoryHousesProvider with ChangeNotifier {
   final StorageService _storageService;
   List<TerritoryHouse> _houses = [];
@@ -80,6 +97,15 @@ class TerritoryHousesProvider with ChangeNotifier {
     return apartments;
   }
 
+  bool hasApartments(String houseId) => _storageService.hasApartments(houseId);
+
+  bool apartmentExists(String parentHouseId, String label, {String? exceptId}) {
+    final key = _labelKey(label);
+    return _storageService
+        .getApartmentsForHouse(parentHouseId)
+        .any((a) => a.id != exceptId && _labelKey(a.label) == key);
+  }
+
   Future<void> addTerritoryHouse(TerritoryHouse house) async {
     await _storageService.addTerritoryHouse(house);
     await loadHousesForTerritory(house.territoryId);
@@ -96,30 +122,38 @@ class TerritoryHousesProvider with ChangeNotifier {
         parentHouseId: house.id,
         territoryId: house.territoryId,
         language: house.language,
-        from: from,
-        to: to,
+        // Дом только что создан, пропускать нечего.
+        numbers: planApartmentRange(const [], from, to).added,
       );
       await _storageService.addTerritoryHousesBatch(apartments);
     }
     await loadHousesForTerritory(house.territoryId);
   }
 
-  Future<void> addApartmentsRange({
+  Future<({int created, List<String> skipped})> addApartmentsRange({
     required String parentHouseId,
     required String territoryId,
     required HouseLanguage language,
     required int from,
     required int to,
   }) async {
+    final plan = planApartmentRange(
+      _storageService.getApartmentsForHouse(parentHouseId).map((a) => a.label),
+      from,
+      to,
+    );
     final apartments = _buildApartments(
       parentHouseId: parentHouseId,
       territoryId: territoryId,
       language: language,
-      from: from,
-      to: to,
+      numbers: plan.added,
     );
     await _storageService.addTerritoryHousesBatch(apartments);
     await loadHousesForTerritory(territoryId);
+    return (
+      created: apartments.length,
+      skipped: [for (final n in plan.skipped) '$n'],
+    );
   }
 
   Future<void> updateTerritoryHouse(TerritoryHouse house) async {
@@ -136,25 +170,19 @@ class TerritoryHousesProvider with ChangeNotifier {
     required String parentHouseId,
     required String territoryId,
     required HouseLanguage language,
-    required int from,
-    required int to,
+    required List<int> numbers,
   }) {
     final base = DateTime.now().millisecondsSinceEpoch;
-    final list = <TerritoryHouse>[];
-    var counter = 0;
-    for (var i = from; i <= to; i++) {
-      list.add(
+    return [
+      for (var i = 0; i < numbers.length; i++)
         TerritoryHouse(
-          id: (base + counter).toString(),
+          id: (base + i).toString(),
           territoryId: territoryId,
           unitType: HouseUnitType.apartment,
-          label: i.toString(),
+          label: numbers[i].toString(),
           language: language,
           parentHouseId: parentHouseId,
         ),
-      );
-      counter++;
-    }
-    return list;
+    ];
   }
 }

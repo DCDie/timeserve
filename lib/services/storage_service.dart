@@ -156,6 +156,9 @@ class StorageService {
        _targetSchemaVersionOverrideForTesting =
            targetSchemaVersionOverrideForTesting;
 
+  /// Растёт при любом изменении записей посещений: от них зависит статистика.
+  final ValueNotifier<int> visitRecordsRevision = ValueNotifier(0);
+
   Box<HourEntry>? _hourEntriesBoxInstance;
   Box<Visit>? _visitsBoxInstance;
   Box<Examination>? _examinationsBoxInstance;
@@ -852,11 +855,20 @@ class StorageService {
     return monthKeys;
   }
 
-  int getAutoStudiesForMonth(int year, int month) {
+  /// Изучения месяца: посещение создано в этом месяце или в нём есть запись.
+  List<Visit> getAutoStudyVisitsForMonth(int year, int month) {
+    bool inMonth(DateTime d) => d.year == year && d.month == month;
+    final visitedIds = {
+      for (final record in getAllVisitRecords())
+        if (inMonth(record.date)) record.visitId,
+    };
     return getAllVisits()
-        .where((visit) => visit.isStudy)
-        .where((visit) => visit.date.year == year && visit.date.month == month)
-        .length;
+        .where((v) => v.isStudy && (inMonth(v.date) || visitedIds.contains(v.id)))
+        .toList();
+  }
+
+  int getAutoStudiesForMonth(int year, int month) {
+    return getAutoStudyVisitsForMonth(year, month).length;
   }
 
   bool hasManualStudiesOverrideForMonth(int year, int month) {
@@ -886,7 +898,7 @@ class StorageService {
 
   Future<void> clearManualStudiesForMonth(int year, int month) async {
     final key = _monthKey(year, month);
-    await _manualMonthlyStudiesBoxInstance?.put(key, 0);
+    await _manualMonthlyStudiesBoxInstance?.delete(key);
   }
 
   Map<String, int> getMonthlyManualStudies() {
@@ -905,12 +917,21 @@ class StorageService {
 
   Map<String, int> getMonthlyAutoStudies() {
     final studies = <String, int>{};
+    final recordDates = <String, List<DateTime>>{};
+    for (final record in getAllVisitRecords()) {
+      recordDates.putIfAbsent(record.visitId, () => []).add(record.date);
+    }
     for (final visit in getAllVisits()) {
       if (!visit.isStudy) {
         continue;
       }
-      final key = _monthKey(visit.date.year, visit.date.month);
-      studies[key] = (studies[key] ?? 0) + 1;
+      final keys = {
+        for (final date in [visit.date, ...?recordDates[visit.id]])
+          _monthKey(date.year, date.month),
+      };
+      for (final key in keys) {
+        studies[key] = (studies[key] ?? 0) + 1;
+      }
     }
     return studies;
   }
@@ -1145,14 +1166,17 @@ class StorageService {
 
   Future<void> addVisitRecord(VisitRecord record) async {
     await _visitRecordsBoxInstance?.put(record.id, record);
+    visitRecordsRevision.value++;
   }
 
   Future<void> updateVisitRecord(VisitRecord record) async {
     await _visitRecordsBoxInstance?.put(record.id, record);
+    visitRecordsRevision.value++;
   }
 
   Future<void> deleteVisitRecord(String id) async {
     await _visitRecordsBoxInstance?.delete(id);
+    visitRecordsRevision.value++;
   }
 
   DateTime? getLastReturnVisitDate(String visitId) {
@@ -1192,18 +1216,83 @@ class StorageService {
     return _territoryHousesBoxInstance?.values.toList() ?? [];
   }
 
+  /// Id строятся из времени и могут совпасть, а put молча затрёт чужой дом.
+  void _ensureFreeHouseId(TerritoryHouse house, Set<String> taken) {
+    final box = _territoryHousesBoxInstance;
+    bool busy(String id) =>
+        taken.contains(id) ||
+        (box != null &&
+            box.containsKey(id) &&
+            !identical(box.get(id), house));
+    var next = int.tryParse(house.id) ?? DateTime.now().millisecondsSinceEpoch;
+    while (busy(house.id)) {
+      house.id = (++next).toString();
+    }
+    taken.add(house.id);
+  }
+
   Future<void> addTerritoryHouse(TerritoryHouse house) async {
+    _ensureFreeHouseId(house, {});
     await _territoryHousesBoxInstance?.put(house.id, house);
   }
 
   Future<void> addTerritoryHousesBatch(Iterable<TerritoryHouse> houses) async {
     final box = _territoryHousesBoxInstance;
     if (box == null) return;
-    await box.putAll({for (final h in houses) h.id: h});
+    final taken = <String>{};
+    final list = houses.toList();
+    for (final house in list) {
+      _ensureFreeHouseId(house, taken);
+    }
+    await box.putAll({for (final h in list) h.id: h});
   }
 
+  bool hasApartments(String houseId) =>
+      getApartmentsForHouse(houseId).isNotEmpty;
+
   Future<void> updateTerritoryHouse(TerritoryHouse house) async {
+    // Дом с квартирами не может стать квартирой: квартиры пропали бы из списка.
+    if (house.unitType == HouseUnitType.apartment && hasApartments(house.id)) {
+      house.unitType = HouseUnitType.house;
+    }
     await _territoryHousesBoxInstance?.put(house.id, house);
+  }
+
+  /// «Участок 12, дом 14, кв. 5» по текущим данным; снимки из посещения —
+  /// только если дом или участок удалены. null, если показать нечего.
+  String? getVisitSourceLabel(Visit visit) {
+    // Hive падает на ключе null, поэтому пустая строка.
+    final house = _territoryHousesBoxInstance?.get(visit.houseId ?? '');
+    final territory = _territoriesBoxInstance?.get(
+      house?.territoryId ?? visit.territoryId ?? '',
+    );
+    final number =
+        territory?.fieldNumber ?? visit.territoryFieldNumberSnapshot;
+
+    // Метки свободные: «дом 14» не должен стать «дом дом 14».
+    String named(String word, String label) =>
+        RegExp('дом|кв', caseSensitive: false).hasMatch(label)
+        ? label
+        : '$word $label';
+
+    final parent = _territoryHousesBoxInstance?.get(
+      house?.parentHouseId ?? '',
+    );
+    final parts = [
+      if (number != null) 'Участок $number',
+      if (parent != null) named('дом', parent.label),
+      if (house != null)
+        named(
+          house.parentHouseId != null ||
+                  house.unitType == HouseUnitType.apartment
+              ? 'кв.'
+              : 'дом',
+          house.label,
+        )
+      else
+        ?visit.houseLabelSnapshot,
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
   }
 
   /// Удаляет дом вместе с квартирами и их фото. Посещения остаются.

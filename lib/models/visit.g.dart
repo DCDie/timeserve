@@ -27,6 +27,8 @@ class VisitAdapter extends TypeAdapter<Visit> {
       territoryFieldNumberSnapshot: fields[8] as String?,
       houseLabelSnapshot: fields[9] as String?,
       visitSource: fields[10] as VisitSource?,
+      phone: fields[11] as String?,
+      nextMeeting: fields[12] as DateTime?,
       id: fields[5] as String?,
     );
   }
@@ -34,7 +36,7 @@ class VisitAdapter extends TypeAdapter<Visit> {
   @override
   void write(BinaryWriter writer, Visit obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(13)
       ..writeByte(0)
       ..write(obj.date)
       ..writeByte(1)
@@ -56,7 +58,11 @@ class VisitAdapter extends TypeAdapter<Visit> {
       ..writeByte(9)
       ..write(obj.houseLabelSnapshot)
       ..writeByte(10)
-      ..write(obj.visitSource);
+      ..write(obj.visitSource)
+      ..writeByte(11)
+      ..write(obj.phone)
+      ..writeByte(12)
+      ..write(obj.nextMeeting);
   }
 
   @override

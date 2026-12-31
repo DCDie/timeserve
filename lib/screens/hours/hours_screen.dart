@@ -62,6 +62,7 @@ class _HoursScreenState extends State<HoursScreen> {
                   MaterialPageRoute(
                     builder: (context) => AddHoursScreen(
                       initialHours: timerHours,
+                      initialDate: hoursProvider.timerStartTime,
                       stopTimerOnSave: true,
                     ),
                   ),

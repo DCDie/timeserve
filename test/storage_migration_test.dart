@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:e_stand_assistant/models/territory_house.dart';
 import 'package:e_stand_assistant/models/user_settings.dart';
 import 'package:e_stand_assistant/models/visit.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
@@ -138,6 +139,40 @@ class _OldUserSettingsAdapter extends TypeAdapter<_OldUserSettings> {
   }
 }
 
+class _OldHouse {}
+
+// Пишет дом так, как до появления notHomeAt: поля 0..10.
+class _OldHouseAdapter extends TypeAdapter<_OldHouse> {
+  @override
+  final int typeId = 13;
+
+  @override
+  _OldHouse read(BinaryReader reader) => throw UnimplementedError();
+
+  @override
+  void write(BinaryWriter writer, _OldHouse obj) {
+    final fields = <Object?>[
+      't',
+      HouseUnitType.house,
+      '14',
+      null,
+      null,
+      null,
+      HouseLanguage.ru,
+      false,
+      'h',
+      null,
+      <String>[],
+    ];
+    writer.writeByte(fields.length);
+    for (var i = 0; i < fields.length; i++) {
+      writer
+        ..writeByte(i)
+        ..write(fields[i]);
+    }
+  }
+}
+
 void main() {
   group('Legacy data compatibility', () {
     test('legacy Visit(0..5) is readable by new Visit model', () async {
@@ -170,6 +205,31 @@ void main() {
       expect(migratedVisit.houseId, isNull);
       expect(migratedVisit.territoryId, isNull);
       expect(migratedVisit.visitSource, isNull);
+      expect(migratedVisit.phone, isNull);
+      expect(migratedVisit.nextMeeting, isNull);
+      await newHive.close();
+    });
+
+    test('legacy TerritoryHouse(0..10) reads without notHomeAt', () async {
+      final tempDir = await Directory.systemTemp.createTemp('legacy_house_');
+      final oldHive = HiveImpl()..init(tempDir.path);
+      oldHive
+        ..registerAdapter(_OldHouseAdapter())
+        ..registerAdapter(HouseUnitTypeAdapter())
+        ..registerAdapter(HouseLanguageAdapter());
+      final oldBox = await oldHive.openBox<_OldHouse>('territory_houses');
+      await oldBox.put('h', _OldHouse());
+      await oldHive.close();
+
+      final newHive = HiveImpl()..init(tempDir.path);
+      newHive
+        ..registerAdapter(TerritoryHouseAdapter())
+        ..registerAdapter(HouseUnitTypeAdapter())
+        ..registerAdapter(HouseLanguageAdapter());
+      final newBox = await newHive.openBox<TerritoryHouse>('territory_houses');
+
+      expect(newBox.get('h')!.label, '14');
+      expect(newBox.get('h')!.notHomeAt, isNull);
       await newHive.close();
     });
 

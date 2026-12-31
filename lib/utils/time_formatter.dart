@@ -36,7 +36,9 @@ class TimeFormatter {
     }
 
     final decimalValue = double.tryParse(trimmed.replaceAll(',', '.'));
-    if (decimalValue != null && decimalValue >= 0) {
+    if (decimalValue != null &&
+        decimalValue.isFinite &&
+        decimalValue >= 0) {
       return decimalValue;
     }
 

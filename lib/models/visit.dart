@@ -45,6 +45,12 @@ class Visit extends HiveObject {
   @HiveField(10)
   VisitSource? visitSource;
 
+  @HiveField(11)
+  String? phone;
+
+  @HiveField(12)
+  DateTime? nextMeeting;
+
   Visit({
     required this.date,
     required this.personName,
@@ -56,6 +62,8 @@ class Visit extends HiveObject {
     this.territoryFieldNumberSnapshot,
     this.houseLabelSnapshot,
     this.visitSource,
+    this.phone,
+    this.nextMeeting,
     String? id,
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch.toString();
 }
