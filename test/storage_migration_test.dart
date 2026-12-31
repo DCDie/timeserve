@@ -203,6 +203,9 @@ void main() {
         expect(migratedSettings.standWebsiteUrl, isNull);
         expect(migratedSettings.standUsername, isNull);
         expect(migratedSettings.standPassword, isNull);
+        expect(migratedSettings.standSession, isNull);
+        expect(migratedSettings.standPendingVerifier, isNull);
+        expect(migratedSettings.isSignedInToStand, isFalse);
         await newHive.close();
       },
     );

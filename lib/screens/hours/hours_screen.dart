@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../home/home_screen.dart';
 import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -369,8 +370,9 @@ class _HoursScreenState extends State<HoursScreen> {
                 Consumer2<StandBookingsProvider, SettingsProvider>(
                   builder: (context, bookingsProvider, settingsProvider, child) {
                     // Fetch bookings when credentials are available (only once)
-                    if (settingsProvider.settings.standUsername != null &&
-                        settingsProvider.settings.standUsername!.isNotEmpty &&
+                    final signedIn =
+                        settingsProvider.settings.isSignedInToStand;
+                    if (signedIn &&
                         bookingsProvider.lastFetchTime == null &&
                         !bookingsProvider.isLoading &&
                         bookingsProvider.error == null) {
@@ -379,8 +381,7 @@ class _HoursScreenState extends State<HoursScreen> {
                       });
                     }
 
-                    if (settingsProvider.settings.standUsername == null ||
-                        settingsProvider.settings.standUsername!.isEmpty) {
+                    if (!signedIn && !bookingsProvider.sessionExpired) {
                       return const SizedBox.shrink();
                     }
 
@@ -449,15 +450,21 @@ class _HoursScreenState extends State<HoursScreen> {
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 8),
-                              TextButton(
-                                onPressed: () {
-                                  bookingsProvider.resetFetchTime();
-                                  bookingsProvider.fetchBookings(
-                                    settingsProvider,
-                                  );
-                                },
-                                child: const Text('Повторить'),
-                              ),
+                              if (bookingsProvider.sessionExpired)
+                                TextButton(
+                                  onPressed: () => HomeScreen.changeTab(4),
+                                  child: const Text('Войти'),
+                                )
+                              else
+                                TextButton(
+                                  onPressed: () {
+                                    bookingsProvider.resetFetchTime();
+                                    bookingsProvider.fetchBookings(
+                                      settingsProvider,
+                                    );
+                                  },
+                                  child: const Text('Повторить'),
+                                ),
                             ],
                           ),
                         ),

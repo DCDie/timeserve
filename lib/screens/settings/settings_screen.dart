@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/stand_auth_provider.dart';
 import '../../providers/stand_bookings_provider.dart';
 import '../../models/user_settings.dart';
 import '../../utils/status_colors.dart';
@@ -161,12 +162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildStandAccountSection(BuildContext context, SettingsProvider settingsProvider) {
     final settings = settingsProvider.settings;
     final colors = Theme.of(context).colorScheme;
-    final isLoggedIn = settings.standUsername != null && 
-                       settings.standUsername!.isNotEmpty &&
-                       settings.standPassword != null &&
-                       settings.standPassword!.isNotEmpty;
-
-    if (isLoggedIn) {
+    if (settings.isSignedInToStand) {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -195,38 +191,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            if (settings.standWebsiteUrl != null && settings.standWebsiteUrl!.isNotEmpty)
+            if (settings.standSession != null)
+              Text(
+                settings.standDisplayName ?? '',
+                style: Theme.of(context).textTheme.bodyMedium,
+              )
+            else ...[
               Text(
                 'Сайт: ${settings.standWebsiteUrl}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-            if (settings.standUsername != null && settings.standUsername!.isNotEmpty)
               Text(
                 'Пользователь: ${settings.standUsername}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            ],
             const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                TextButton.icon(
-                  onPressed: () {
-                    _showStandLoginDialog(context, settingsProvider, settings);
-                  },
-                  icon: const Icon(Icons.edit),
-                  label: const Text('Изменить'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _confirmLogout(context, settingsProvider),
-                  icon: Icon(Icons.logout, color: colors.error),
-                  label: Text('Выйти', style: TextStyle(color: colors.error)),
-                ),
-              ],
+            Center(
+              child: TextButton.icon(
+                onPressed: () => _confirmLogout(context),
+                icon: Icon(Icons.logout, color: colors.error),
+                label: Text('Выйти', style: TextStyle(color: colors.error)),
+              ),
             ),
           ],
         ),
       );
     } else {
+      final auth = context.watch<StandAuthProvider>();
+      final bookings = context.watch<StandBookingsProvider>();
+      final error =
+          auth.error ?? (bookings.sessionExpired ? bookings.error : null);
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -241,23 +236,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: () {
-                _showStandLoginDialog(context, settingsProvider, settings);
-              },
-              icon: const Icon(Icons.login),
-              label: const Text('Войти'),
-            ),
+            if (auth.state == StandLoginState.idle) ...[
+              if (error != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(error, style: TextStyle(color: colors.error)),
+                ),
+                const SizedBox(height: 12),
+              ],
+              ElevatedButton.icon(
+                onPressed: auth.login,
+                icon: const Icon(Icons.login),
+                label: const Text('Войти через Telegram'),
+              ),
+            ] else ...[
+              Row(
+                children: [
+                  const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        auth.state == StandLoginState.waiting
+                            ? 'Ждём подтверждения в Telegram…'
+                            : 'Входим…',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (auth.state == StandLoginState.waiting)
+                Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: auth.login,
+                      child: const Text('Открыть снова'),
+                    ),
+                    TextButton(
+                      onPressed: auth.cancel,
+                      child: const Text('Отмена'),
+                    ),
+                  ],
+                ),
+            ],
           ],
         ),
       );
     }
   }
 
-  Future<void> _confirmLogout(
-    BuildContext context,
-    SettingsProvider settingsProvider,
-  ) async {
+  Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -281,185 +313,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    settingsProvider.clearStandCredentials();
-    context.read<StandBookingsProvider>().clearBookings();
+    context.read<StandAuthProvider>().logout();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Выход выполнен')),
-    );
-  }
-
-  void _showStandLoginDialog(
-    BuildContext context,
-    SettingsProvider settingsProvider,
-    UserSettings currentSettings,
-  ) {
-    final websiteController = TextEditingController(
-      text: currentSettings.standWebsiteUrl ?? 'https://e-stand.md',
-    );
-    final usernameController = TextEditingController(
-      text: currentSettings.standUsername ?? '',
-    );
-    final passwordController = TextEditingController(
-      text: currentSettings.standPassword ?? '',
-    );
-    final bookingsProvider = context.read<StandBookingsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    String? websiteError;
-    String? usernameError;
-    String? passwordError;
-    String? loginError;
-    var busy = false;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          Future<void> save() async {
-            // Normalize URL - remove all spaces and ensure proper format
-            String websiteUrl = websiteController.text.trim().replaceAll(RegExp(r'\s+'), '');
-            final username = usernameController.text.trim();
-            final password = passwordController.text.trim();
-
-            var urlValid = true;
-            if (websiteUrl.isNotEmpty) {
-              // Remove trailing slash
-              if (websiteUrl.endsWith('/')) {
-                websiteUrl = websiteUrl.substring(0, websiteUrl.length - 1);
-              }
-              // Add https:// if no scheme
-              if (!websiteUrl.startsWith('http://') && !websiteUrl.startsWith('https://')) {
-                websiteUrl = 'https://$websiteUrl';
-              }
-              final uri = Uri.tryParse(websiteUrl);
-              urlValid = uri != null && uri.hasScheme && uri.hasAuthority;
-            } else {
-              websiteUrl = 'https://e-stand.md';
-            }
-
-            setDialogState(() {
-              websiteError = urlValid
-                  ? null
-                  : 'Неверный адрес. Пример: https://e-stand.md';
-              usernameError = username.isEmpty ? 'Введите имя пользователя' : null;
-              passwordError = password.isEmpty ? 'Введите пароль' : null;
-              loginError = null;
-              busy = urlValid && username.isNotEmpty && password.isNotEmpty;
-            });
-            if (!busy) return;
-            // Иначе на маленьком экране ошибка входа окажется под клавиатурой.
-            FocusManager.instance.primaryFocus?.unfocus();
-
-            final previous = settingsProvider.settings;
-            final oldUrl = previous.standWebsiteUrl;
-            final oldUsername = previous.standUsername;
-            final oldPassword = previous.standPassword;
-
-            await settingsProvider.updateStandCredentials(
-              websiteUrl: websiteUrl,
-              username: username,
-              password: password,
-            );
-            // Refresh bookings after saving credentials
-            await bookingsProvider.fetchBookings(settingsProvider);
-
-            final error = bookingsProvider.error;
-            if (error != null) {
-              // Неудачный вход не должен заменить прежний аккаунт.
-              if (oldUsername == null) {
-                settingsProvider.clearStandCredentials();
-              } else {
-                await settingsProvider.updateStandCredentials(
-                  websiteUrl: oldUrl,
-                  username: oldUsername,
-                  password: oldPassword,
-                );
-              }
-              bookingsProvider.clearBookings();
-            }
-            if (!dialogContext.mounted) return;
-            if (error != null) {
-              setDialogState(() {
-                busy = false;
-                loginError = error == 'Неверные учетные данные'
-                    ? 'Неверное имя пользователя или пароль'
-                    : 'Не удалось войти. Проверьте интернет и адрес сайта.';
-              });
-              return;
-            }
-            Navigator.pop(dialogContext);
-            messenger.showSnackBar(
-              const SnackBar(content: Text('Данные сохранены')),
-            );
-          }
-
-          return AlertDialog(
-            title: const Text('Вход в аккаунт стенда'),
-            content: SingleChildScrollView(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: websiteController,
-                    decoration: InputDecoration(
-                      labelText: 'Адрес сайта',
-                      hintText: 'https://e-stand.md',
-                      errorText: websiteError,
-                      errorMaxLines: 3,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: usernameController,
-                    decoration: InputDecoration(
-                      labelText: 'Имя пользователя',
-                      errorText: usernameError,
-                      errorMaxLines: 3,
-                      border: const OutlineInputBorder(),
-                    ),
-                    autofocus: true,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: passwordController,
-                    decoration: InputDecoration(
-                      labelText: 'Пароль',
-                      errorText: passwordError,
-                      errorMaxLines: 3,
-                      border: const OutlineInputBorder(),
-                    ),
-                    obscureText: true,
-                  ),
-                  if (loginError != null) ...[
-                    const SizedBox(height: 12),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        loginError!,
-                        style: TextStyle(
-                          color: Theme.of(dialogContext).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: busy ? null : () => Navigator.pop(dialogContext),
-                child: const Text('Отмена'),
-              ),
-              ElevatedButton(
-                onPressed: busy ? null : save,
-                child: Text(busy ? 'Проверка...' : 'Войти'),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 

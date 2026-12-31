@@ -128,14 +128,14 @@ TimeServe is an unofficial personal journal for the ministry of Jehovah's Witnes
 
 All features work without any login. The app does not create accounts.
 
-The only optional login is in the last tab (Настройки / Settings), section "АККАУНТ СТЕНДА", button "Войти". It signs in to e-stand.md, a service run by the same developer, and only shows the user's own stand bookings on the hours screen (middle tab).
+The only optional login is in the last tab (Настройки / Settings), section "АККАУНТ СТЕНДА", button "Войти через Telegram". It opens a sign-in page of e-stand.md, a service run by the same developer, inside the app; the user confirms in Telegram. It works only for people whose Telegram is already linked to a stand account by an administrator, and only shows the user's own stand bookings on the hours screen (middle tab).
 
 Permissions: location is used only to put a house or apartment pin on the map (current position button and map picker). Camera and photo library are used only to attach photos to territories and houses. Photos and coordinates stay on the device.
 
 Maps are OpenStreetMap tiles.
 ```
 
-Если даёте демо-аккаунт e-stand.md, впишите логин и пароль в поля Sign-In Information, не в репозиторий.
+Вход только через Telegram: логина и пароля для проверяющего нет. Если даёте демо-доступ, нужен тестовый Telegram, связанный с тестовым аккаунтом стенда; данные для него впишите в поля Sign-In Information, не в репозиторий.
 
 ## App Privacy
 
@@ -143,7 +143,7 @@ Maps are OpenStreetMap tiles.
 
 | Вопрос | Ответ |
 | --- | --- |
-| Тип данных | Identifiers → User ID (имя пользователя e-stand.md) |
+| Тип данных | Identifiers → User ID (аккаунт e-stand.md: имя и ключ сессии) |
 | Назначение | App Functionality |
 | Связано с личностью пользователя | Да |
 | Используется для отслеживания (tracking) | Нет |
@@ -168,7 +168,7 @@ Maps are OpenStreetMap tiles.
 - [ ] Принять актуальные соглашения в App Store Connect (Business / Agreements).
 - [ ] Указать статус трейдера для ЕС (Digital Services Act). У трейдера контакты видны в App Store.
 - [ ] Открыть приложение в App Store Connect: оно создано в июне 2026 года (Apple ID 6777764723, Bundle ID `com.timeserve.app`).
-- [ ] Создать демо-аккаунт e-stand.md для проверяющего, с тестовыми записями без настоящих людей.
+- [ ] Создать демо-доступ для проверяющего: тестовый Telegram, связанный с тестовым аккаунтом e-stand.md, с записями без настоящих людей.
 - [ ] Указать контакт для App Review: имя, телефон, email.
 - [ ] Заполнить App Privacy и Age Rating по разделам выше.
 - [ ] Проверить права на контент (Content Rights): карты OpenStreetMap используются по их лицензии с указанием авторства.

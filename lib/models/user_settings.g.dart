@@ -21,13 +21,17 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       standWebsiteUrl: fields[1] as String?,
       standUsername: fields[2] as String?,
       standPassword: fields[3] as String?,
+      standSession: fields[4] as String?,
+      standDisplayName: fields[5] as String?,
+      standPendingVerifier: fields[6] as String?,
+      standPendingSince: fields[7] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettings obj) {
     writer
-      ..writeByte(4)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.serviceType)
       ..writeByte(1)
@@ -35,7 +39,15 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(2)
       ..write(obj.standUsername)
       ..writeByte(3)
-      ..write(obj.standPassword);
+      ..write(obj.standPassword)
+      ..writeByte(4)
+      ..write(obj.standSession)
+      ..writeByte(5)
+      ..write(obj.standDisplayName)
+      ..writeByte(6)
+      ..write(obj.standPendingVerifier)
+      ..writeByte(7)
+      ..write(obj.standPendingSince);
   }
 
   @override

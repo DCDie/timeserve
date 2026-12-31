@@ -21,20 +21,29 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateStandCredentials({
-    String? websiteUrl,
-    String? username,
-    String? password,
+  Future<void> savePendingStandLogin(String verifier) async {
+    _settings.standPendingVerifier = verifier;
+    _settings.standPendingSince = DateTime.now();
+    await _storageService.saveUserSettings(_settings);
+  }
+
+  Future<void> clearPendingStandLogin() async {
+    _settings.standPendingVerifier = null;
+    _settings.standPendingSince = null;
+    await _storageService.saveUserSettings(_settings);
+  }
+
+  /// Сессия заменяет пароль, сохранённый прежними версиями.
+  Future<void> saveStandSession({
+    required String websiteUrl,
+    required String session,
+    required String name,
   }) async {
-    if (websiteUrl != null) {
-      _settings.standWebsiteUrl = websiteUrl;
-    }
-    if (username != null) {
-      _settings.standUsername = username;
-    }
-    if (password != null) {
-      _settings.standPassword = password;
-    }
+    _settings.standWebsiteUrl = websiteUrl;
+    _settings.standUsername = null;
+    _settings.standPassword = null;
+    _settings.standSession = session;
+    _settings.standDisplayName = name;
     await _storageService.saveUserSettings(_settings);
     notifyListeners();
   }
@@ -43,8 +52,11 @@ class SettingsProvider with ChangeNotifier {
     _settings.standWebsiteUrl = null;
     _settings.standUsername = null;
     _settings.standPassword = null;
+    _settings.standSession = null;
+    _settings.standDisplayName = null;
+    _settings.standPendingVerifier = null;
+    _settings.standPendingSince = null;
     _storageService.saveUserSettings(_settings);
     notifyListeners();
   }
 }
-

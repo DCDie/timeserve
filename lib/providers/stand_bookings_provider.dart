@@ -5,7 +5,21 @@ import 'package:http/http.dart' as http;
 import '../models/stand_booking.dart';
 import '../providers/settings_provider.dart';
 
+/// Адрес для входа через Telegram. Другой — только для проверки:
+/// `--dart-define=STAND_URL=...`.
+const standBaseUrl = String.fromEnvironment(
+  'STAND_URL',
+  defaultValue: 'https://e-stand.md',
+);
+
 class StandBookingsProvider with ChangeNotifier {
+  static const sessionExpiredMessage =
+      'Вход в стенд устарел. Войдите снова через Telegram';
+
+  StandBookingsProvider({http.Client? client})
+      : _client = client ?? http.Client();
+
+  final http.Client _client;
   List<StandBooking> _bookings = [];
   bool _isLoading = false;
   String? _error;
@@ -14,6 +28,7 @@ class StandBookingsProvider with ChangeNotifier {
   List<StandBooking> get bookings => _bookings;
   bool get isLoading => _isLoading;
   String? get error => _error;
+  bool get sessionExpired => _error == sessionExpiredMessage;
   DateTime? get lastFetchTime => _lastFetchTime;
 
   bool get hasBookings => _bookings.isNotEmpty;
@@ -38,12 +53,11 @@ class StandBookingsProvider with ChangeNotifier {
   Future<void> fetchBookings(SettingsProvider settingsProvider) async {
     final settings = settingsProvider.settings;
     
-    if (settings.standWebsiteUrl == null || 
-        settings.standWebsiteUrl!.isEmpty ||
-        settings.standUsername == null || 
-        settings.standUsername!.isEmpty ||
-        settings.standPassword == null || 
-        settings.standPassword!.isEmpty) {
+    // Сессия отправляется только на адрес входа, что бы ни было сохранено.
+    final session = settings.standSession;
+    final website = session != null ? standBaseUrl : settings.standWebsiteUrl;
+
+    if (website == null || website.isEmpty || !settings.isSignedInToStand) {
       _error = 'Не настроен аккаунт стенда';
       _bookings = [];
       _lastFetchTime = DateTime.now(); // Устанавливаем время, чтобы не повторять попытки
@@ -57,7 +71,7 @@ class StandBookingsProvider with ChangeNotifier {
 
     try {
       // Normalize URL - remove all spaces, trailing slashes, and ensure it's a valid URL
-      String baseUrl = settings.standWebsiteUrl!.trim().replaceAll(RegExp(r'\s+'), '');
+      String baseUrl = website.trim().replaceAll(RegExp(r'\s+'), '');
       
       // Remove trailing slash
       if (baseUrl.endsWith('/')) {
@@ -86,18 +100,24 @@ class StandBookingsProvider with ChangeNotifier {
         return;
       }
 
-      // Create Basic Auth header
-      final credentials = base64Encode(
-        utf8.encode('${settings.standUsername}:${settings.standPassword}'),
-      );
+      final request = http.Request('GET', url)
+        ..headers['Accept'] = 'application/json';
+      if (session != null) {
+        request.headers['Cookie'] = 'sessionid=$session';
+        // Перенаправление унесло бы cookie на другой адрес.
+        request.followRedirects = false;
+      } else {
+        // Create Basic Auth header
+        final credentials = base64Encode(
+          utf8.encode('${settings.standUsername}:${settings.standPassword}'),
+        );
+        request.headers['Authorization'] = 'Basic $credentials';
+      }
 
-      final response = await http.get(
-        url,
-        headers: {
-          'Authorization': 'Basic $credentials',
-          'Accept': 'application/json',
-        },
-      ).timeout(
+      final response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(
         const Duration(seconds: 15),
         onTimeout: () {
           throw Exception('Превышено время ожидания. Проверьте интернет-соединение.');
@@ -121,6 +141,11 @@ class StandBookingsProvider with ChangeNotifier {
         }
       } else if (response.statusCode == 401) {
         _error = 'Неверные учетные данные';
+        // Пока шёл запрос, могли выйти или войти заново: чужую сессию не трогаем.
+        if (session != null && settings.standSession == session) {
+          _error = sessionExpiredMessage;
+          settingsProvider.clearStandCredentials();
+        }
         _bookings = [];
         _lastFetchTime = DateTime.now(); // Устанавливаем время даже при ошибке
       } else {

@@ -28,11 +28,35 @@ class UserSettings extends HiveObject {
   @HiveField(3)
   String? standPassword;
 
+  @HiveField(4)
+  String? standSession;
+
+  @HiveField(5)
+  String? standDisplayName;
+
+  // Начатый вход через Telegram: хранится, потому что система может закрыть
+  // приложение, пока пользователь в Telegram.
+  @HiveField(6)
+  String? standPendingVerifier;
+
+  @HiveField(7)
+  DateTime? standPendingSince;
+
+  /// Вход по сессии Telegram или по паролю, сохранённому прежними версиями.
+  bool get isSignedInToStand =>
+      (standSession?.isNotEmpty ?? false) ||
+      ((standUsername?.isNotEmpty ?? false) &&
+          (standPassword?.isNotEmpty ?? false));
+
   UserSettings({
     this.serviceType = ServiceType.publisher,
     this.standWebsiteUrl,
     this.standUsername,
     this.standPassword,
+    this.standSession,
+    this.standDisplayName,
+    this.standPendingVerifier,
+    this.standPendingSince,
   });
 
   int? get monthlyHourGoal {

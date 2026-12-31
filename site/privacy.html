@@ -42,26 +42,29 @@
 </ul>
 
 <h2>3. Бронирование стендов (опционально)</h2>
-<p>Если вы вручную настраиваете интеграцию бронирований, вы указываете адрес сайта, имя
-пользователя и пароль. Эти данные хранятся на вашем устройстве и используются для запроса
-ваших бронирований с указанного вами сервиса (по умолчанию <code>e-stand.md</code>). Сервис
+<p>Если вы сами входите в стенд, вход происходит через Telegram на странице сервиса
+<code>e-stand.md</code>, открытой в браузере. Приложение не видит ваш пароль и номер телефона
+Telegram. На вашем устройстве сохраняются ключ сессии и ваше имя из аккаунта стенда. Сервис
 <code>e-stand.md</code> поддерживается тем же разработчиком, что и Приложение.</p>
-<p>Имя пользователя и пароль отправляются только на указанный вами адрес, с каждым запросом
-бронирований. Запрос выполняется:</p>
+<p>Ключ сессии отправляется только на <code>e-stand.md</code> по защищённому соединению (HTTPS).
+Запрос ваших бронирований выполняется:</p>
 <ul>
-  <li>когда вы сохраняете данные входа;</li>
+  <li>сразу после входа;</li>
   <li>автоматически, когда после запуска Приложения впервые открывается экран часов
       (это стартовый экран);</li>
   <li>когда вы нажимаете «Обновить» или «Повторить».</li>
 </ul>
-<p>По умолчанию используется защищённое соединение (HTTPS). Если вы сами укажете адрес,
-начинающийся с <code>http://</code>, соединение не будет зашифровано.</p>
+<p>Если вы входили по имени пользователя и паролю в прежней версии Приложения, этот вход продолжает
+работать до выхода: имя пользователя и пароль хранятся на устройстве и отправляются на указанный
+тогда адрес с каждым запросом бронирований. Если адрес начинается с <code>http://</code>,
+соединение не зашифровано.</p>
 <p>Ответ сервиса содержит ваши бронирования, включая имена и номера телефонов напарников.
 Приложение показывает их на экране и не сохраняет в постоянную память устройства.</p>
-<p>Чтобы удалить данные входа из Приложения, откройте «Настройки» и нажмите «Выйти»: адрес сайта,
-имя пользователя, пароль и загруженные бронирования будут удалены из Приложения. Учётная запись на
-самом сервисе при этом не удаляется.</p>
-<p>Без настройки этой интеграции никакие сетевые запросы с вашими данными не выполняются.</p>
+<p>Чтобы удалить данные входа из Приложения, откройте «Настройки» и нажмите «Выйти»: ключ сессии,
+имя, сохранённые ранее имя пользователя, пароль и адрес сайта и загруженные бронирования будут
+удалены из Приложения, а сервис получит запрос завершить сессию (если есть связь). Учётная запись
+на самом сервисе при этом не удаляется.</p>
+<p>Без входа в стенд никакие сетевые запросы с вашими данными не выполняются.</p>
 
 <h2>4. Карты и обновления</h2>
 <p>Для отображения карт Приложение загружает картографические тайлы с серверов
@@ -112,26 +115,29 @@ examination records; photos you add; map marker coordinates; and your settings.<
 </ul>
 
 <h2>3. Stand bookings (optional)</h2>
-<p>If you manually configure the bookings integration, you provide a website address, username and
-password. These are stored on your device and used to request your bookings from the service you
-specify (default <code>e-stand.md</code>). The <code>e-stand.md</code> service is run by the same
-developer as the App.</p>
-<p>The username and password are sent only to the address you specify, with every bookings request.
-A request is made:</p>
+<p>If you choose to sign in to the stand service, you do so through Telegram on an
+<code>e-stand.md</code> page opened in a browser. The App does not see your Telegram password or
+phone number. It stores a session key and your name from the stand account on your device. The
+<code>e-stand.md</code> service is run by the same developer as the App.</p>
+<p>The session key is sent only to <code>e-stand.md</code> over a secure (HTTPS) connection. Your
+bookings are requested:</p>
 <ul>
-  <li>when you save the login details;</li>
+  <li>right after you sign in;</li>
   <li>automatically, the first time the hours screen (the start screen) is opened after the App
       is launched;</li>
   <li>when you tap refresh or retry.</li>
 </ul>
-<p>A secure (HTTPS) connection is used by default. If you yourself enter an address starting with
+<p>If you signed in with a username and password in an earlier version of the App, that sign-in
+keeps working until you log out: the username and password are stored on your device and sent to
+the address you specified then, with every bookings request. If that address starts with
 <code>http://</code>, the connection is not encrypted.</p>
 <p>The service's response contains your bookings, including your partners' names and phone numbers.
 The App shows them on screen and does not save them to the device's storage.</p>
-<p>To delete the login details from the App, open Settings and tap «Выйти» (log out): the website
-address, username, password and loaded bookings are removed from the App. This does not delete your
-account on the service itself.</p>
-<p>Without this integration the App makes no network requests with your data.</p>
+<p>To delete the login details from the App, open Settings and tap «Выйти» (log out): the session
+key, your name, any previously saved username, password and website address, and the loaded
+bookings are removed from the App, and the service is asked to end the session (if there is a
+connection). This does not delete your account on the service itself.</p>
+<p>Without signing in to the stand the App makes no network requests with your data.</p>
 
 <h2>4. Maps and updates</h2>
 <p>To display maps, the App loads map tiles from

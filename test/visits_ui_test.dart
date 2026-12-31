@@ -6,7 +6,6 @@ import 'package:e_stand_assistant/providers/settings_provider.dart';
 import 'package:e_stand_assistant/providers/stand_bookings_provider.dart';
 import 'package:e_stand_assistant/providers/visit_records_provider.dart';
 import 'package:e_stand_assistant/providers/visits_provider.dart';
-import 'package:e_stand_assistant/screens/settings/settings_screen.dart';
 import 'package:e_stand_assistant/screens/statistics/statistics_screen.dart';
 import 'package:e_stand_assistant/screens/visits/add_visit_screen.dart';
 import 'package:e_stand_assistant/screens/visits/visit_detail_screen.dart';
@@ -119,29 +118,6 @@ void main() {
     await tester.tap(find.byTooltip('Назад'));
     await tester.pumpAndSettle();
     expect(find.text('Выйти без сохранения?'), findsOneWidget);
-  });
-
-  testWidgets('login errors stay in the dialog and save nothing', (
-    tester,
-  ) async {
-    await pumpApp(tester, home: const SettingsScreen());
-    await tester.scrollUntilVisible(find.text('Войти'), 200);
-    await tester.ensureVisible(find.text('Войти'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Войти').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Введите имя пользователя'), findsOneWidget);
-    expect(find.text('Введите пароль'), findsOneWidget);
-
-    // В тестах любой HTTP-запрос получает ответ 400.
-    await tester.enterText(find.byType(TextField).at(1), 'test');
-    await tester.enterText(find.byType(TextField).at(2), 'test');
-    await io(tester, () => tester.tap(find.text('Войти').last));
-    expect(find.textContaining('Не удалось войти'), findsOneWidget);
-    expect(storage.getUserSettings().standUsername, isNull);
   });
 
   testWidgets('statistics fits a narrow screen with large text', (

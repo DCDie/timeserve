@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'providers/examinations_provider.dart';
 import 'providers/hours_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/stand_auth_provider.dart';
 import 'providers/stand_bookings_provider.dart';
 import 'providers/territories_provider.dart';
 import 'providers/territory_houses_provider.dart';
@@ -16,6 +17,7 @@ import 'providers/visit_records_provider.dart';
 import 'providers/visits_provider.dart';
 import 'screens/home/home_screen.dart';
 import 'services/storage_service.dart';
+import 'utils/stand_links.dart';
 import 'utils/status_colors.dart';
 import 'utils/widget_launcher.dart';
 
@@ -39,6 +41,8 @@ String? _extractWidgetAction(Uri? uri) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // До первого await: иначе ссылка входа, пришедшая во время запуска, пропадёт.
+  StandLinks.listen();
 
   final storageService = StorageService();
   StorageInitializationException? startupStorageError;
@@ -96,6 +100,13 @@ void main() async {
                 create: (_) => TerritoryHousesProvider(storageService),
               ),
               ChangeNotifierProvider(create: (_) => StandBookingsProvider()),
+              ChangeNotifierProvider(
+                lazy: false,
+                create: (context) => StandAuthProvider(
+                  context.read<SettingsProvider>(),
+                  context.read<StandBookingsProvider>(),
+                ),
+              ),
             ],
             child: const MyApp(),
           )
