@@ -79,6 +79,10 @@ class LargeTitle extends StatelessWidget {
           header: true,
           child: Text(
             title,
+            // Крупнее «Посещения» рвётся посреди слова на узком экране.
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.7),
             style: Theme.of(context).textTheme.headlineLarge?.copyWith(
               fontSize: 34,
               height: 41 / 34,
@@ -248,7 +252,8 @@ class _CustomAppBarState extends State<CustomAppBar> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      stops: const [0.55, 1],
+                      // До низа строки заголовка фон сплошной: текст под ней не просвечивает.
+                      stops: const [0.82, 1],
                       colors: [page, page.withValues(alpha: 0)],
                     ),
                   ),
