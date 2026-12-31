@@ -28,7 +28,7 @@ TimeServe
 служение,возвещатель,пионер,изучения,повторные,таймер,календарь,журнал,дневник,карта,квартиры,стенд
 ```
 
-### Описание (943/4000)
+### Описание (1008/4000)
 
 ```
 TimeServe — личный журнал служения Свидетелей Иеговы. Часы, посещения и участки собраны в одном приложении.
@@ -56,6 +56,7 @@ TimeServe — личный журнал служения Свидетелей И
 
 ДАННЫЕ
 Записи хранятся на вашем устройстве. Рекламы и аналитики нет. Карты загружаются из OpenStreetMap.
+• Копию всех записей можно сохранить в файл и загрузить обратно.
 
 Неофициальное приложение, не связано с организацией Свидетелей Иеговы.
 ```
@@ -84,7 +85,7 @@ TimeServe
 Hours, visits, territories
 ```
 
-### Description (854/4000)
+### Description (919/4000)
 
 ```
 TimeServe is a personal ministry journal for Jehovah's Witnesses. Please note: the app interface is in Russian only.
@@ -107,6 +108,7 @@ TERRITORIES
 Optionally, sign in to e-stand.md to see your stand bookings. Everything else works without an account.
 
 Your records are stored on your device. No ads, no analytics. Maps are loaded from OpenStreetMap.
+• You can save a copy of all records to a file and load it back.
 
 This is an unofficial app, not affiliated with the organization of Jehovah's Witnesses.
 ```
