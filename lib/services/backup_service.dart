@@ -63,6 +63,9 @@ class BackupData {
   /// Имена фото, чьи файлы лежат в копии.
   final List<String> photos;
 
+  /// Сколько нечисловых часов и координат не удалось перенести как есть.
+  final int damagedValues;
+
   BackupData({
     required this.createdAt,
     required this.serviceType,
@@ -78,6 +81,7 @@ class BackupData {
     required this.manualHours,
     required this.notes,
     required this.photos,
+    required this.damagedValues,
   });
 
   /// Фото, на которые ссылаются записи, но файла в копии нет.
@@ -127,7 +131,7 @@ class BackupService {
       for (var i = 2; (sources[name] ?? file.path) != file.path; i++) {
         name = '${i}_$base';
       }
-      if (file.existsSync()) sources[name] = file.path;
+      sources[name] = file.path;
       return name;
     }
 
@@ -140,16 +144,33 @@ class BackupService {
       for (final t in storage.getAllTerritories())
         _territoryToJson(t, names(t.photoPaths)),
     ];
-    final houses = [
-      for (final h in storage.getAllTerritoryHouses())
-        _houseToJson(h, names(h.photoPaths)),
-    ];
-    final manifest = {
+    final houseItems = storage.getAllTerritoryHouses();
+    final housePhotos = [for (final h in houseItems) names(h.photoPaths)];
+    // NaN и бесконечность в JSON не записать: часы становятся 0, координата
+    // пустой, а пользователю называют число таких значений.
+    var damaged = 0;
+    Map<String, Object?> finite(
+      Map<String, Object?> json, [
+      Object? replacement = 0.0,
+    ]) {
+      for (final key in json.keys.toList()) {
+        final value = json[key];
+        if (value is double && !value.isFinite) {
+          json[key] = replacement;
+          damaged++;
+        }
+      }
+      return json;
+    }
+
+    final manifest = <String, Object?>{
       'format': _format,
       'version': _version,
       'createdAt': DateTime.now().toIso8601String(),
       'serviceType': storage.getUserSettings().serviceType.name,
-      'hourEntries': storage.getAllHourEntries().map(_hourToJson).toList(),
+      'hourEntries': [
+        for (final e in storage.getAllHourEntries()) finite(_hourToJson(e)),
+      ],
       'visits': storage.getAllVisits().map(_visitToJson).toList(),
       'visitRecords': storage
           .getAllVisitRecords()
@@ -160,28 +181,41 @@ class BackupService {
           .getAllTerritoryRecords()
           .map(_territoryRecordToJson)
           .toList(),
-      'houses': houses,
-      'examinations': storage
-          .getAllExaminations()
-          .map(_examinationToJson)
-          .toList(),
+      'houses': [
+        for (var i = 0; i < houseItems.length; i++)
+          finite(_houseToJson(houseItems[i], housePhotos[i]), null),
+      ],
+      'examinations': [
+        for (final e in storage.getAllExaminations())
+          finite(_examinationToJson(e)),
+      ],
       'manualStudies': _boxMap<int>('manual_monthly_studies'),
-      'manualHourCredit': _boxMap<double>('manual_monthly_hour_credit'),
-      'manualHours': _boxMap<double>('manual_monthly_hours'),
+      'manualHourCredit': finite(_boxMap<double>('manual_monthly_hour_credit')),
+      'manualHours': finite(_boxMap<double>('manual_monthly_hours')),
       'notes': _boxMap<String>('manual_monthly_notes'),
-      'photos': sources.keys.toList(),
     };
+    manifest['damagedValues'] = damaged;
 
     try {
       await Directory(p.dirname(target)).create(recursive: true);
-      await _runWrite(target, jsonEncode(manifest), sources);
+      await _runWrite(target, manifest, sources);
+      if (File(target).lengthSync() > _maxFileBytes) {
+        throw const BackupException(
+          'Фото слишком много для одной копии: она получается больше 2 ГБ.',
+        );
+      }
       return await inspect(target);
     } catch (e) {
       debugPrint('Backup failed: $e');
       final file = File(target);
       if (file.existsSync()) file.deleteSync();
-      throw const BackupException(
-        'Не удалось создать копию. Проверьте, есть ли свободное место.',
+      if (e is BackupException && !identical(e.message, _damaged.message)) {
+        rethrow;
+      }
+      throw BackupException(
+        e is FileSystemException
+            ? 'Не удалось создать копию. Проверьте, есть ли свободное место.'
+            : 'Не удалось создать копию. Записи на телефоне не изменены.',
       );
     }
   }
@@ -193,7 +227,7 @@ class BackupService {
   // Отдельные функции, чтобы в изолят не попало ничего лишнего.
   static Future<void> _runWrite(
     String target,
-    String manifest,
+    Map<String, Object?> manifest,
     Map<String, String> photos,
   ) => Isolate.run(() => _writeZip(target, manifest, photos));
 
@@ -219,12 +253,16 @@ class BackupService {
   }
 
   /// Заменяет записи на телефоне содержимым копии. Либо целиком, либо никак.
-  Future<BackupData> restore(String path) async {
+  /// Возвращает, сколько повреждённых значений в копии прежних записей.
+  Future<int> restore(String path) async {
     final data = await inspect(path);
 
     final stamp = DateTime.now().millisecondsSinceEpoch;
+    final BackupData safety;
     try {
-      await create(p.join(_safetyDirectory.path, 'before_restore_$stamp.zip'));
+      safety = await create(
+        p.join(_safetyDirectory.path, 'before_restore_$stamp.zip'),
+      );
     } on BackupException {
       throw const BackupException(
         'Не удалось сохранить копию нынешних записей, поэтому ничего не '
@@ -321,7 +359,7 @@ class BackupService {
         // Лишняя копия не мешает.
       }
     }
-    return data;
+    return safety.damagedValues;
   }
 }
 
@@ -351,22 +389,30 @@ class _Swap<T> {
 
 Future<void> _writeZip(
   String target,
-  String manifest,
+  Map<String, Object?> manifest,
   Map<String, String> photos,
 ) async {
   final encoder = ZipFileEncoder()..create(target);
-  final bytes = utf8.encode(manifest);
   // Всё без сжатия: фото уже сжаты, а чтение не требует распаковки.
-  encoder.addArchiveFile(
-    ArchiveFile.noCompress(_manifestName, bytes.length, bytes),
-  );
+  void add(String name, List<int> bytes) =>
+      encoder.addArchiveFile(ArchiveFile.noCompress(name, bytes.length, bytes));
+  final written = <String>[];
   for (final photo in photos.entries) {
-    await encoder.addFile(
-      File(photo.value),
-      '$_photoPrefix${photo.key}',
-      ZipFileEncoder.STORE,
-    );
+    final Uint8List bytes;
+    // Пропавшее, нечитаемое или слишком большое фото не срывает копию: оно
+    // считается недостающим. В памяти всегда только одно.
+    try {
+      final file = File(photo.value);
+      if (file.lengthSync() > _maxPhotoBytes) continue;
+      bytes = file.readAsBytesSync();
+    } on FileSystemException {
+      continue;
+    }
+    add('$_photoPrefix${photo.key}', bytes);
+    written.add(photo.key);
   }
+  // Последним: в нём только те фото, что действительно легли в файл.
+  add(_manifestName, utf8.encode(jsonEncode({...manifest, 'photos': written})));
   await encoder.close();
 }
 
@@ -737,4 +783,5 @@ BackupData _parse(Map<String, dynamic> json) => BackupData(
   manualHours: _map<num, double>(json, 'manualHours', _double),
   notes: _map<String, String>(json, 'notes', (v) => v),
   photos: _strings(json, 'photos'),
+  damagedValues: _get<int>(json, 'damagedValues'),
 );

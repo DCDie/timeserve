@@ -444,6 +444,38 @@ void main() {
     expect(dump(), before);
   });
 
+  test('большое, нечитаемое фото и NaN не срывают копию', () async {
+    photo('ok.jpg', [1]);
+    photo('big.jpg', []).openSync(mode: FileMode.append)
+      ..truncateSync(50 * 1024 * 1024 + 1)
+      ..closeSync();
+    // Папка вместо файла не читается.
+    Directory(p.join(dir.path, 'bad.jpg')).createSync();
+    await storage.addTerritory(
+      Territory(
+        id: 't',
+        fieldNumber: '1',
+        photoPaths: ['ok.jpg', 'big.jpg', 'bad.jpg'],
+      ),
+    );
+    await storage.addHourEntry(
+      HourEntry(id: 'h', date: date, hours: double.nan, creditHours: 2),
+    );
+    await storage.addExamination(
+      Examination(id: 'e', date: date, hours: double.infinity),
+    );
+
+    final made = await backup.create(target());
+    expect(made.photos, ['ok.jpg']);
+    expect(made.missingPhotos, 2);
+    expect(made.damagedValues, 2);
+    expect(made.hourEntries.single.hours, 0);
+    expect(made.hourEntries.single.creditHours, 2);
+
+    expect(await backup.restore(target()), 2);
+    expect(File(p.join(dir.path, 'big.jpg')).existsSync(), isTrue);
+  });
+
   test('«вернуть, что было» отменяет загрузку', () async {
     await fill();
     await backup.create(target());
@@ -474,9 +506,7 @@ List<int> zip(Map<String, List<int>> files) {
   final archive = Archive();
   for (final e in files.entries) {
     final bytes = Uint8List.fromList(e.value);
-    archive.addFile(
-      ArchiveFile(e.key, bytes.length, bytes)..compress = false,
-    );
+    archive.addFile(ArchiveFile(e.key, bytes.length, bytes)..compress = false);
   }
   return ZipEncoder().encode(archive)!;
 }

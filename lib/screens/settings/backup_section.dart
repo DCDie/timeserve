@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -86,8 +86,29 @@ class _BackupSectionState extends State<BackupSection> {
       return (path: path, data: data);
     });
     if (made == null || !mounted) return;
-    if (made.data.missingPhotos > 0) {
-      _say('Не найдено фото: ${made.data.missingPhotos}. Остальное в копии.');
+    final problems = [
+      if (made.data.missingPhotos > 0)
+        'Фото не попали в копию: ${made.data.missingPhotos}. Их файл не '
+            'найден, не читается или слишком большой.',
+      if (made.data.damagedValues > 0) _damagedText(made.data.damagedValues),
+    ];
+    if (problems.isNotEmpty) {
+      // Окно, а не сообщение внизу: меню отправки его закрыло бы.
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Копия создана не полностью'),
+          scrollable: true,
+          content: Text(problems.join('\n\n')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Продолжить'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
     }
     try {
       await SharePlus.instance.share(
@@ -104,30 +125,30 @@ class _BackupSectionState extends State<BackupSection> {
     }
   }
 
+  String _damagedText(int count) =>
+      'Повреждённых значений часов или координат: $count. В копии часы '
+      'записаны как 0, координаты пустыми. Проверьте эти записи.';
+
   Future<void> _pickAndLoad() async {
-    final XFile? file;
     try {
-      file = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(
-            label: 'Копия TimeServe',
-            extensions: ['zip'],
-            // Мессенджеры и облака отдают zip под разными типами.
-            mimeTypes: [
-              'application/zip',
-              'application/x-zip-compressed',
-              'application/octet-stream',
-            ],
-            uniformTypeIdentifiers: ['public.zip-archive'],
-          ),
-        ],
-      );
+      // Любой тип: мессенджеры и облака отдают zip как угодно, а чужой файл
+      // отсеет проверка. Плагин копирует выбранное в кэш по частям.
+      final file = await FilePicker.pickFile();
+      final path = file?.path;
+      if (path != null && mounted) await _load(path);
     } catch (e) {
       debugPrint('Error opening backup: $e');
-      if (mounted) _say('Не удалось открыть файл.');
-      return;
+      if (mounted) {
+        _say('Не удалось открыть файл. Проверьте, есть ли свободное место.');
+      }
+    } finally {
+      // Только копии самого плагина: оригинал и копии «до загрузки» не здесь.
+      try {
+        await FilePicker.clearTemporaryFiles();
+      } catch (e) {
+        debugPrint('Error clearing picked file: $e');
+      }
     }
-    if (file != null && mounted) await _load(file.path);
   }
 
   Future<void> _load(String path) async {
@@ -154,7 +175,12 @@ class _BackupSectionState extends State<BackupSection> {
     });
     if (done != null && mounted) {
       setState(() {});
-      _say('Записи загружены');
+      _say(
+        done == 0
+            ? 'Записи загружены'
+            : 'Записи загружены. В копии прежних записей: '
+                  '${_damagedText(done)}',
+      );
     }
   }
 
