@@ -53,6 +53,21 @@ def notes(locale)
   locale.start_with?("ru") ? "Исправления ошибок и улучшения." : "Bug fixes and improvements."
 end
 
+# nil, если снимки не менялись после последнего тега: overwrite стирает в магазине все наборы этих локалей.
+def screenshots_dir(locales)
+  files = Dir.glob("screenshots/*.png")
+  tag = last_tag
+  return if files.empty? || locales.empty? || (tag && git("diff", "--name-only", tag, "HEAD", "--", "screenshots").empty?)
+
+  # deliver ждёт папку на каждую локаль, а набор у нас один на все
+  dir = Dir.mktmpdir
+  locales.each do |locale|
+    Dir.mkdir(File.join(dir, locale))
+    FileUtils.cp(files, File.join(dir, locale))
+  end
+  dir
+end
+
 def review_notes
   File.read("../docs/APP_STORE.md", encoding: "UTF-8")[/^## App Review Information: Notes\n+```\n(.+?)\n```/m, 1] ||
     UI.user_error!("В docs/APP_STORE.md нет заметки для проверки")
@@ -90,12 +105,15 @@ platform :ios do
 
     latest = recheck.call.max_by { |v| Gem::Version.new(v.version_string) }
     locales = latest ? latest.get_app_store_version_localizations.map(&:locale) : []
+    shots = screenshots_dir(locales)
     upload_to_app_store(
       app_identifier: APP_ID,
       app_version: ENV.fetch("VERSION"),
       build_number: build,
       skip_binary_upload: true,
-      skip_screenshots: true,
+      skip_screenshots: shots.nil?,
+      screenshots_path: shots,
+      overwrite_screenshots: !shots.nil?,
       metadata_path: Dir.mktmpdir, # пусто: меняем только «Что нового» и заметку для проверки
       release_notes: locales.to_h { |l| [l, notes(l)] },
       app_review_information: { notes: review_notes },
