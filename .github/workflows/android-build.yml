@@ -56,6 +56,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Версия закреплена, чтобы непроверенный новый Flutter не попал в релиз.
+          flutter-version: 3.50.4
           cache: true
 
       - name: Install dependencies

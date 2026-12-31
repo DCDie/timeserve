@@ -41,5 +41,14 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         setIntent(intent)
         super.onNewIntent(intent)
+        // Flutter 3.50 передаёт ссылку в Dart только от самого приложения или если
+        // фильтр объявлен на этой activity, а он на AuthRedirectActivity — отдаём сами.
+        timeserveLink(intent)?.let { flutterEngine?.navigationChannel?.pushRouteInformation(it) }
     }
+
+    // То же для холодного запуска по ссылке.
+    override fun getInitialRoute(): String? = timeserveLink(intent) ?: super.getInitialRoute()
+
+    private fun timeserveLink(intent: Intent): String? =
+        intent.data?.takeIf { it.scheme == "timeserve" }?.toString()
 }
