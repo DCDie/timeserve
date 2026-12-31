@@ -107,7 +107,13 @@ class StandAuthProvider with ChangeNotifier {
           'code_challenge_method': 'S256',
           ios ? 'ios_sdk' : 'android_sdk': '1',
         }),
-        headers: {'Accept': 'application/json'},
+        headers: {
+          'Accept': 'application/json',
+          // Telegram показывает систему в запросе входа, иначе «Unknown OS».
+          'User-Agent': ios
+              ? 'TimeServe (iPhone; CPU iPhone OS like Mac OS X)'
+              : 'TimeServe (Linux; Android)',
+        },
       ).timeout(const Duration(seconds: 5));
       final data = jsonDecode(response.body);
       final url = data is Map ? Uri.tryParse('${data['url']}') : null;

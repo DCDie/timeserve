@@ -180,6 +180,7 @@ void main() {
       final request = crossapp.single;
       expect(request.method, 'GET');
       expect(request.headers['Accept'], 'application/json');
+      expect(request.headers['User-Agent'], contains('Android'));
       expect(
         request.url.origin + request.url.path,
         'https://oauth.telegram.org/crossapp',
