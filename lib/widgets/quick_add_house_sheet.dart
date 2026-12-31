@@ -9,6 +9,8 @@ import '../providers/territories_provider.dart';
 import '../providers/territory_houses_provider.dart';
 import '../utils/photo_storage.dart';
 import 'app_sheet.dart';
+import 'ios_glass.dart';
+import 'row_group.dart';
 import '../screens/territories/territory_common.dart';
 import '../services/storage_service.dart';
 
@@ -139,26 +141,7 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
   }
 
   Future<void> _showPhotoSourceSheet() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Камера'),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: const Text('Галерея'),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
+    final source = await pickImageSource(context);
     if (source != null) {
       await _pickPhoto(source);
     }
@@ -253,18 +236,20 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
           // Territory selector
           if (territories.isNotEmpty)
             // Подпись и переключатель — один элемент для читалки экрана.
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Новый участок', style: theme.textTheme.titleSmall),
-              value: _createNewTerritory,
-              onChanged: (value) {
-                setState(() {
-                  _createNewTerritory = value;
-                  if (!value && _selectedTerritory == null) {
-                    _selectedTerritory = territories.first;
-                  }
-                });
-              },
+            _card(
+              SwitchListTile.adaptive(
+                contentPadding: isIos ? null : EdgeInsets.zero,
+                title: Text('Новый участок', style: theme.textTheme.titleSmall),
+                value: _createNewTerritory,
+                onChanged: (value) {
+                  setState(() {
+                    _createNewTerritory = value;
+                    if (!value && _selectedTerritory == null) {
+                      _selectedTerritory = territories.first;
+                    }
+                  });
+                },
+              ),
             ),
           const SizedBox(height: 8),
           if (_createNewTerritory)
@@ -386,6 +371,9 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
     );
   }
 
+  Widget _card(Widget row) =>
+      isIos ? RowGroup(padding: EdgeInsets.zero, children: [row]) : row;
+
   /// Плитки одной высоты, даже когда подпись одной в две строки; при крупном
   /// шрифте — друг под другом, иначе слова рвутся.
   Widget _quickTiles(
@@ -462,9 +450,9 @@ class _QuickActionTile extends StatelessWidget {
       button: true,
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(isIos ? 22 : 12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(isIos ? 22 : 12),
           onTap: isLoading ? null : onTap,
           child: Padding(
             padding: EdgeInsets.fromLTRB(12, 16, onClear == null ? 12 : 0, 16),

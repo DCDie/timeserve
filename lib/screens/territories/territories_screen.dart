@@ -185,7 +185,7 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
 
   Widget _row(Territory territory, int houseCount, DateTime? lastDate) {
     final index = territory.postalCode?.trim() ?? '';
-    return ListTile(
+    final tile = ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
       leading: const Icon(Icons.map_outlined),
       title: Text('Участок ${territory.fieldNumber}'),
@@ -220,6 +220,11 @@ class _TerritoriesScreenState extends State<TerritoriesScreen> {
           ),
         ],
       ),
+    );
+    return SwipeToDelete(
+      key: ValueKey(territory.id),
+      onDelete: () => deleteTerritoryWithConfirm(context, territory),
+      child: tile,
     );
   }
 }

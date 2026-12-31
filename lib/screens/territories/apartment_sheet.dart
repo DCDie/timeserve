@@ -7,6 +7,9 @@ import '../../providers/territory_houses_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/app_sheet.dart';
+import '../../widgets/ios_controls.dart';
+import '../../widgets/ios_glass.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/status_label.dart';
 import '../visits/add_visit_screen.dart';
 import '../visits/talk_sheet.dart';
@@ -123,16 +126,26 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
   Widget _neighbour(int index, {required bool next}) {
     final there = index >= 0 && index < widget.ids.length;
     final label = there ? _find(widget.ids[index])?.label : null;
-    final button = OutlinedButton(
-      style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
-      onPressed: label == null ? null : () => setState(() => _index = index),
-      child: Text(
-        next ? '${label ?? ''} ›' : '‹ ${label ?? ''}',
-        semanticsLabel: label == null ? 'Нет соседней' : 'Квартира $label',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+    final onPressed = label == null
+        ? null
+        : () => setState(() => _index = index);
+    final child = Text(
+      next ? '${label ?? ''} ›' : '‹ ${label ?? ''}',
+      semanticsLabel: label == null ? 'Нет соседней' : 'Квартира $label',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
+    final button = isIos
+        ? FilledButton.tonal(
+            style: tonalStyle(context),
+            onPressed: onPressed,
+            child: child,
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
+            onPressed: onPressed,
+            child: child,
+          );
     return Flexible(child: button);
   }
 
@@ -174,23 +187,25 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
             PopupMenuButton<VoidCallback>(
               tooltip: 'Действия с квартирой',
               onSelected: (action) => action(),
-              itemBuilder: (_) => [
-                PopupMenuItem(
+              itemBuilder: (menu) => [
+                appMenuItem(
+                  menu,
                   value: () => _edit(apartment),
-                  child: const Text('Править'),
+                  icon: Icons.edit_outlined,
+                  label: 'Править',
                 ),
-                PopupMenuItem(
+                appMenuItem(
+                  menu,
                   value: () => _delete(apartment),
-                  child: const Text('Удалить'),
+                  icon: Icons.delete_outline,
+                  label: 'Удалить',
+                  destructive: true,
                 ),
               ],
             ),
           ],
         ),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          secondary: Icon(VisitStatus.refusal.icon),
-          title: const Text('Ярый отказ'),
+        RefusalSwitch(
           value: apartment.isHardRefusal,
           onChanged: (value) {
             apartment.isHardRefusal = value;
@@ -221,30 +236,75 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
           label: const Text('Записать разговор'),
         ),
         const SizedBox(height: 16),
-        DropdownButtonFormField<HouseLanguage>(
-          key: ValueKey('language-${fields.value}'),
-          isExpanded: true,
-          style: Theme.of(context).textTheme.bodyLarge,
-          initialValue: apartment.language,
-          decoration: const InputDecoration(labelText: 'Язык'),
-          items: [
-            for (final language in HouseLanguage.values)
-              DropdownMenuItem(
-                value: language,
-                child: Text(language.displayName),
-              ),
-          ],
-          onChanged: (value) {
-            if (value == null) return;
+        if (isIos)
+          _LanguageRow(apartment.language, (value) {
             apartment.language = value;
             _save(apartment);
-          },
-        ),
+          })
+        else
+          DropdownButtonFormField<HouseLanguage>(
+            key: ValueKey('language-${fields.value}'),
+            isExpanded: true,
+            style: Theme.of(context).textTheme.bodyLarge,
+            initialValue: apartment.language,
+            decoration: const InputDecoration(labelText: 'Язык'),
+            items: [
+              for (final language in HouseLanguage.values)
+                DropdownMenuItem(
+                  value: language,
+                  child: Text(language.displayName),
+                ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              apartment.language = value;
+              _save(apartment);
+            },
+          ),
         const SizedBox(height: 16),
         KeyedSubtree(key: fields, child: NoteField(apartment)),
         const SizedBox(height: 8),
         LocationRow(apartment, widget.territoryFieldNumber),
         HousePhotos(apartment),
+      ],
+    );
+  }
+}
+
+/// iOS: «Язык» строкой с меню вместо выпадающего поля.
+class _LanguageRow extends StatelessWidget {
+  final HouseLanguage value;
+  final ValueChanged<HouseLanguage> onChanged;
+
+  const _LanguageRow(this.value, this.onChanged);
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return RowGroup(
+      padding: EdgeInsets.zero,
+      children: [
+        PopupMenuButton<HouseLanguage>(
+          tooltip: 'Язык',
+          initialValue: value,
+          onSelected: onChanged,
+          itemBuilder: (_) => [
+            for (final language in HouseLanguage.values)
+              PopupMenuItem(value: language, child: Text(language.displayName)),
+          ],
+          child: ListTile(
+            // Wrap: при крупном шрифте значение уходит на вторую строку.
+            title: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              children: [
+                const Text('Язык'),
+                Text(value.displayName, style: TextStyle(color: muted)),
+              ],
+            ),
+            trailing: Icon(Icons.unfold_more, color: muted),
+          ),
+        ),
       ],
     );
   }

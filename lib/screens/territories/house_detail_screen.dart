@@ -7,6 +7,7 @@ import '../../providers/territory_houses_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/content_width.dart';
+import '../../widgets/ios_controls.dart';
 import '../../widgets/ios_glass.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/section_header.dart';
@@ -154,10 +155,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
         ],
       ),
       if (!hasApartments) ...[
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          secondary: Icon(VisitStatus.refusal.icon),
-          title: const Text('Ярый отказ'),
+        RefusalSwitch(
           value: house.isHardRefusal,
           onChanged: (value) => _setRefusal(house, value),
         ),
@@ -190,6 +188,7 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
     return Scaffold(
       appBar: CustomAppBar(
         title: houseTitle(house),
+        largeTitle: true,
         actions: [
           IconButton(
             tooltip: 'Править',
@@ -199,23 +198,30 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
           PopupMenuButton<VoidCallback>(
             tooltip: 'Меню: ${houseTitle(house)}',
             onSelected: (action) => action(),
-            itemBuilder: (_) => [
+            itemBuilder: (menu) => [
               if (hasApartments && canHaveApartments)
-                PopupMenuItem(
+                appMenuItem(
+                  menu,
                   value: () => showAddApartmentsSheet(context, house),
-                  child: const Text('Добавить квартиры'),
+                  icon: Icons.add,
+                  label: 'Добавить квартиры',
                 ),
-              PopupMenuItem(
+              appMenuItem(
+                menu,
                 value: () => _delete(house),
-                child: const Text('Удалить'),
+                icon: Icons.delete_outline,
+                label: 'Удалить',
+                destructive: true,
               ),
             ],
           ),
         ],
       ),
+      extendBodyBehindAppBar: isIos,
       body: ContentWidth(
         child: CustomScrollView(
           slivers: [
+            if (isIos) SliverToBoxAdapter(child: LargeTitle(houseTitle(house))),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList.list(children: top),
@@ -268,8 +274,10 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                       runSpacing: 8,
                       children: [
                         for (final status in VisitStatus.values)
-                          StatusLabel(status),
-                        const Text('Без значка — без отметки'),
+                          isIos ? _LegendPill(status) : StatusLabel(status),
+                        isIos
+                            ? const _LegendPill(null)
+                            : const Text('Без значка — без отметки'),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -288,7 +296,11 @@ class _HouseDetailScreenState extends State<HouseDetailScreen> {
                   ),
                 ],
               ),
-            const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
+            SliverPadding(
+              padding: EdgeInsets.only(
+                bottom: isIos ? 16 + tabBarInset(context) : 32,
+              ),
+            ),
           ],
         ),
       ),
@@ -321,6 +333,7 @@ class _ApartmentCube extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final foreground = status?.foreground(colors) ?? colors.onSurface;
+    final radius = BorderRadius.circular(isIos ? 16 : 12);
     return Semantics(
       button: true,
       label: 'Квартира $label: ${status?.label.toLowerCase() ?? 'без отметки'}',
@@ -329,15 +342,13 @@ class _ApartmentCube extends StatelessWidget {
       child: Material(
         color: status?.background(colors) ?? colors.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: status == null
+          borderRadius: radius,
+          side: status == null && !isIos
               ? BorderSide(color: colors.outlineVariant)
               : BorderSide.none,
         ),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          customBorder: RoundedRectangleBorder(borderRadius: radius),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -357,6 +368,36 @@ class _ApartmentCube extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Пункт легенды iOS: белая пилюля, цвет статуса только у значка.
+class _LegendPill extends StatelessWidget {
+  final VisitStatus? status;
+
+  const _LegendPill(this.status);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colors.surfaceContainer,
+        shape: const StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            if (status != null)
+              Icon(status!.icon, size: 18, color: status!.foreground(colors)),
+            Flexible(child: Text(status?.label ?? 'Без значка — без отметки')),
+          ],
         ),
       ),
     );
