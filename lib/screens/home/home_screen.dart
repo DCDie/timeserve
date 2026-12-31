@@ -4,6 +4,7 @@ import '../../utils/status_colors.dart';
 import '../../utils/widget_launcher.dart';
 import '../../widgets/quick_add_hours_sheet.dart';
 import '../../widgets/quick_add_house_sheet.dart';
+import '../../widgets/update_bar.dart';
 import '../statistics/statistics_screen.dart';
 import '../hours/hours_screen.dart';
 import '../settings/settings_screen.dart';
@@ -101,49 +102,55 @@ class _HomeScreenState extends State<HomeScreen> {
       body: _screens[_currentIndex],
       // shortcut: подписи вкладок растут только до 1.0, иначе пять не влезают;
       // убрать, если вкладок станет меньше.
-      bottomNavigationBar: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.0,
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          type: BottomNavigationBarType.fixed,
-          selectedItemColor: Theme.of(context).colorScheme.primary,
-          unselectedItemColor: Theme.of(context).colorScheme.mutedText,
-          // Все пять подписей целиком на ширине 375.
-          selectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
-          unselectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.bar_chart_outlined),
-              activeIcon: Icon(Icons.bar_chart),
-              label: 'Статистика',
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const UpdateBar(),
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.0,
+            child: BottomNavigationBar(
+              currentIndex: _currentIndex,
+              onTap: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              type: BottomNavigationBarType.fixed,
+              selectedItemColor: Theme.of(context).colorScheme.primary,
+              unselectedItemColor: Theme.of(context).colorScheme.mutedText,
+              // Все пять подписей целиком на ширине 375.
+              selectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
+              unselectedLabelStyle: const TextStyle(fontSize: 11, letterSpacing: 0),
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.bar_chart_outlined),
+                  activeIcon: Icon(Icons.bar_chart),
+                  label: 'Статистика',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.person_outline),
+                  activeIcon: Icon(Icons.person),
+                  label: 'Посещения',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.access_time_outlined),
+                  activeIcon: Icon(Icons.access_time),
+                  label: 'Главное',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.public_outlined),
+                  activeIcon: Icon(Icons.public),
+                  label: 'Участки',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.settings_outlined),
+                  activeIcon: Icon(Icons.settings),
+                  label: 'Настройки',
+                ),
+              ],
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Посещения',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.access_time_outlined),
-              activeIcon: Icon(Icons.access_time),
-              label: 'Главное',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.public_outlined),
-              activeIcon: Icon(Icons.public),
-              label: 'Участки',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings),
-              label: 'Настройки',
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
