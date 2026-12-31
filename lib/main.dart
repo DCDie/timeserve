@@ -339,6 +339,17 @@ class _PillBorder extends OutlineInputBorder {
   @override
   bool get isOutline => false;
 
+  // Без gapStart: подпись внутри, рамке незачем рваться.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+
   @override
   _PillBorder copyWith({
     BorderSide? borderSide,

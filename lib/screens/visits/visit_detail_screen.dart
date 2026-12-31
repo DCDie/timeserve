@@ -103,6 +103,15 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
     final meeting = visit.nextMeeting;
     final notes = visit.notes;
 
+    final inlineMeeting =
+        isIos &&
+        !_pickingMeeting &&
+        MediaQuery.textScalerOf(context).scale(16) <= 20;
+    final meetingButton = TextButton(
+      onPressed: () => setState(() => _pickingMeeting = true),
+      child: Text(meeting == null ? 'Назначить' : 'Изменить'),
+    );
+
     return Scaffold(
       appBar: CustomAppBar(
         title: isIos ? visit.personName : 'Посещение',
@@ -259,6 +268,7 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                       subtitle: meeting == null
                           ? null
                           : Text(meetingLabel(meeting)),
+                      trailing: inlineMeeting ? meetingButton : null,
                     ),
                     // Кнопка под строкой: рядом с заголовком она не влезает при 200%.
                     Padding(
@@ -277,15 +287,11 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                                 },
                               ),
                             )
+                          : inlineMeeting
+                          ? null
                           : Align(
                               alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () =>
-                                    setState(() => _pickingMeeting = true),
-                                child: Text(
-                                  meeting == null ? 'Назначить' : 'Изменить',
-                                ),
-                              ),
+                              child: meetingButton,
                             ),
                     ),
                   ],
