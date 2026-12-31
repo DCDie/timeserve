@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Цвета статусов, читаемые в светлой и тёмной теме (контраст текста на
 /// своём фоне не ниже 4.5:1).

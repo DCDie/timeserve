@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Поле поиска с кнопкой очистки. Отступы по краям задаёт экран.
 class AppSearchField extends StatelessWidget {

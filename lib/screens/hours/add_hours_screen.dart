@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/hour_entry.dart';
 import '../../widgets/quick_add_hours_sheet.dart';

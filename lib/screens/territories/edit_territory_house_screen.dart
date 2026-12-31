@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -304,8 +304,11 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     MediaQuery.withNoTextScaling(
                       child: DefaultTextStyle.merge(
                         style: Theme.of(context).textTheme.labelSmall!,
-                        child: const SimpleAttributionWidget(
-                          source: Text('OpenStreetMap contributors'),
+                        // flutter_map ещё на старом material: цвет темы
+                        // до него не доходит.
+                        child: SimpleAttributionWidget(
+                          backgroundColor: colors.surface,
+                          source: const Text('OpenStreetMap contributors'),
                           alignment: Alignment.bottomLeft,
                         ),
                       ),

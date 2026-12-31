@@ -17,7 +17,7 @@ import 'package:e_stand_assistant/screens/territories/territories_screen.dart';
 import 'package:e_stand_assistant/screens/territories/territory_detail_screen.dart';
 import 'package:e_stand_assistant/screens/visits/visit_detail_screen.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';

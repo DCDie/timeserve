@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Не даёт содержимому экрана растягиваться на всю ширину iPad.
 class ContentWidth extends StatelessWidget {

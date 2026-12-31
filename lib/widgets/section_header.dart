@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Заголовок раздела с необязательным действием справа. Отступы свои.
 class SectionHeader extends StatelessWidget {

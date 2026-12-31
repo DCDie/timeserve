@@ -8,7 +8,7 @@ import 'package:e_stand_assistant/providers/visits_provider.dart';
 import 'package:e_stand_assistant/screens/statistics/statistics_screen.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
 import 'package:e_stand_assistant/utils/month_report.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';

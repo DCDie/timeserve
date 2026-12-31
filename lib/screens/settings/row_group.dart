@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Сегментированный список Material 3: зазор 2, скругление 16 снаружи и 4
 /// внутри.

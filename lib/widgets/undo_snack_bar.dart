@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Сообщение на 5 секунд с «Отменить». [messenger] берут до await и до
 /// закрытия экрана.

@@ -6,10 +6,9 @@ import 'package:e_stand_assistant/widgets/app_sheet.dart';
 import 'package:e_stand_assistant/widgets/date_chips.dart';
 import 'package:e_stand_assistant/widgets/hours_minutes_input.dart';
 import 'package:e_stand_assistant/widgets/undo_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -53,6 +52,10 @@ void main() {
     await tester.tap(find.text('Другой день'));
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsOneWidget);
+    // Локализация material_ui: выбор даты остаётся русским.
+    expect(find.text('Выберите дату'), findsOneWidget);
+    expect(find.text('Отмена'), findsOneWidget);
+    expect(find.text('ОК'), findsOneWidget);
   });
 
   testWidgets('подпись даты', (tester) async {
