@@ -15,7 +15,7 @@ import '../../providers/territories_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/backup_service.dart';
 import '../../services/storage_service.dart';
-import 'row_group.dart';
+import '../../widgets/row_group.dart';
 
 /// Строки «Сохранить копию» и «Загрузить копию» в настройках.
 class BackupSection extends StatefulWidget {

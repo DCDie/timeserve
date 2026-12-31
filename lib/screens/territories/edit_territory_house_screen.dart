@@ -478,14 +478,13 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
           ? 'Квартира $label уже есть'
           : null;
     }
-    final taken = context
-        .read<StorageService>()
-        .getTopLevelHousesForTerritory(widget.territoryId)
-        .where(
-          (h) => h.id != house?.id && h.unitType == _unitType && same(h.label),
-        )
-        .firstOrNull;
-    return taken == null ? null : '${houseTitle(taken)} уже есть';
+    return takenHouseError(
+      context.read<StorageService>(),
+      widget.territoryId,
+      _unitType,
+      label,
+      exceptId: house?.id,
+    );
   }
 
   Future<void> _delete() async {
@@ -573,6 +572,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     if (widget.house?.parentHouseId == null) ...[
                       DropdownButtonFormField<HouseUnitType>(
                         isExpanded: true,
+                        style: Theme.of(context).textTheme.bodyLarge,
                         initialValue: _unitType,
                         decoration: InputDecoration(
                           labelText: 'Тип',
@@ -682,6 +682,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<HouseLanguage>(
                       isExpanded: true,
+                      style: Theme.of(context).textTheme.bodyLarge,
                       initialValue: _language,
                       decoration: InputDecoration(
                         labelText: 'Язык',

@@ -9,6 +9,8 @@ import '../visits/visit_detail_screen.dart';
 import 'photo_viewer_screen.dart';
 import 'select_house_location_screen.dart';
 import 'territory_common.dart';
+import '../../widgets/row_group.dart';
+import '../../widgets/status_label.dart';
 
 /// Общее для экрана дома и листа квартиры: всё сохраняется сразу.
 
@@ -19,23 +21,28 @@ class VisitRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RowGroup([
-      for (final visit in visits)
-        ListTile(
-          leading: Icon(visitKind(visit).icon),
-          title: Text(
-            visit.personName.isEmpty ? '(без имени)' : visit.personName,
-          ),
-          subtitle: Text('${visitKind(visit).label} · ${dayText(visit.date)}'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => VisitDetailScreen(visit: visit),
+    return RowGroup(
+      padding: EdgeInsets.zero,
+      children: [
+        for (final visit in visits)
+          ListTile(
+            leading: Icon(visitStatus(visit).icon),
+            title: Text(
+              visit.personName.isEmpty ? '(без имени)' : visit.personName,
+            ),
+            subtitle: Text(
+              '${visitStatus(visit).label} · ${dayText(visit.date)}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => VisitDetailScreen(visit: visit),
+              ),
             ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 

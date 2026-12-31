@@ -21,6 +21,7 @@ import 'photo_viewer_screen.dart';
 import 'territory_common.dart';
 import 'territory_export.dart';
 import 'territory_record_sheet.dart';
+import '../../widgets/row_group.dart';
 
 enum _HouseFilter {
   all('Все'),
@@ -262,9 +263,8 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                   ),
                   if (records.isEmpty)
                     const ListTile(title: Text('Нет записей')),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: RowGroup([
+                  RowGroup(
+                    children: [
                       for (final record in records)
                         ListTile(
                           title: Text(dayText(record.date)),
@@ -277,7 +277,7 @@ class _TerritoryDetailScreenState extends State<TerritoryDetailScreen>
                             record: record,
                           ),
                         ),
-                    ]),
+                    ],
                   ),
                 ],
               )

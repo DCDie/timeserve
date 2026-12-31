@@ -9,6 +9,8 @@ import '../providers/territories_provider.dart';
 import '../providers/territory_houses_provider.dart';
 import '../utils/photo_storage.dart';
 import 'app_sheet.dart';
+import '../screens/territories/territory_common.dart';
+import '../services/storage_service.dart';
 
 class QuickAddHouseSheet extends StatefulWidget {
   const QuickAddHouseSheet({super.key});
@@ -180,9 +182,7 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
       Territory territory;
       if (_createNewTerritory) {
         final fieldNumber = _newTerritoryController.text.trim();
-        final existing = territoriesProvider.territories
-            .where((t) => t.fieldNumber.trim() == fieldNumber)
-            .firstOrNull;
+        final existing = territoriesProvider.territoryByNumber(fieldNumber);
         if (existing != null) {
           territory = existing;
         } else {
@@ -295,6 +295,7 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
             DropdownButtonFormField<Territory>(
               initialValue: _selectedTerritory,
               isExpanded: true,
+              style: Theme.of(context).textTheme.bodyLarge,
               decoration: InputDecoration(
                 labelText: 'Участок',
                 prefixIcon: const Icon(Icons.public),
@@ -346,12 +347,26 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
                   ? 'Номер дома (например, 12)'
                   : 'Номер квартиры (например, 34)',
               prefixIcon: const Icon(Icons.home_outlined),
+              errorMaxLines: 3,
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
                 return 'Введите метку';
               }
-              return null;
+              // Как в основной форме: занятую метку второй раз не заводим.
+              final territory = _createNewTerritory
+                  ? context.read<TerritoriesProvider>().territoryByNumber(
+                      _newTerritoryController.text,
+                    )
+                  : _selectedTerritory;
+              return territory == null
+                  ? null
+                  : takenHouseError(
+                      context.read<StorageService>(),
+                      territory.id,
+                      _unitType,
+                      value,
+                    );
             },
             textInputAction: TextInputAction.done,
           ),
@@ -359,36 +374,40 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
           const SizedBox(height: 12),
 
           // Geolocation + photo quick actions
-          Row(
-            children: [
-              Expanded(
-                child: _QuickActionTile(
-                  icon: hasGeo ? Icons.check_circle : Icons.my_location,
-                  label: hasGeo ? 'Геометка добавлена' : 'Текущая геолокация',
-                  isLoading: _isLocating,
-                  active: hasGeo,
-                  onTap: _captureLocation,
-                  onClear: hasGeo
-                      ? () => setState(() {
-                          _latitude = null;
-                          _longitude = null;
-                        })
-                      : null,
+          // Плитки одной высоты, даже когда подпись одной в две строки.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _QuickActionTile(
+                    icon: hasGeo ? Icons.check_circle : Icons.my_location,
+                    label: hasGeo ? 'Геометка добавлена' : 'Текущая геолокация',
+                    isLoading: _isLocating,
+                    active: hasGeo,
+                    onTap: _captureLocation,
+                    onClear: hasGeo
+                        ? () => setState(() {
+                            _latitude = null;
+                            _longitude = null;
+                          })
+                        : null,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _QuickActionTile(
-                  icon: hasPhoto
-                      ? Icons.check_circle
-                      : Icons.add_a_photo_outlined,
-                  label: hasPhoto ? 'Фото готово' : 'Добавить фото',
-                  active: hasPhoto,
-                  onTap: _showPhotoSourceSheet,
-                  onClear: hasPhoto ? _removePhoto : null,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _QuickActionTile(
+                    icon: hasPhoto
+                        ? Icons.check_circle
+                        : Icons.add_a_photo_outlined,
+                    label: hasPhoto ? 'Фото готово' : 'Добавить фото',
+                    active: hasPhoto,
+                    onTap: _showPhotoSourceSheet,
+                    onClear: hasPhoto ? _removePhoto : null,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
 
           if (hasPhoto) ...[

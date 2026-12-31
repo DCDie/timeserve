@@ -86,7 +86,9 @@ class StoredPhoto extends StatelessWidget {
               Icon(Icons.broken_image_outlined, color: colors.onSurfaceVariant),
               Text(
                 'Фото не найдено',
-                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -130,15 +132,11 @@ class PhotoThumbnail extends StatelessWidget {
           Positioned(
             top: 0,
             right: 0,
-            child: IconButton(
+            // Кружок 32, нажимается область 48.
+            child: IconButton.filledTonal(
               tooltip: 'Удалить фото',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              padding: EdgeInsets.zero,
-              icon: const CircleAvatar(
-                radius: 12,
-                backgroundColor: Colors.black54,
-                child: Icon(Icons.close, size: 16, color: Colors.white),
-              ),
+              style: const ButtonStyle(sizeVariant: ButtonSizeVariant.xSmall),
+              icon: const Icon(Icons.close),
               onPressed: onRemove,
             ),
           ),

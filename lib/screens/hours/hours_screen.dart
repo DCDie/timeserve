@@ -21,30 +21,10 @@ import '../../widgets/section_header.dart';
 import '../home/home_screen.dart';
 import '../territories/add_territory_screen.dart';
 import '../visits/talk_sheet.dart';
+import '../../widgets/row_group.dart';
 
 String _capitalize(String text) =>
     '${text[0].toUpperCase()}${text.substring(1)}';
-
-/// Группа строк Material 3: зазор 2, скругление 16 снаружи и 4 внутри.
-List<Widget> _group(
-  BuildContext context,
-  List<Widget> rows, {
-  double side = 16,
-}) => [
-  for (final (i, row) in rows.indexed)
-    Padding(
-      padding: EdgeInsets.fromLTRB(side, i == 0 ? 0 : 2, side, 0),
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(i == 0 ? 16 : 4),
-          bottom: Radius.circular(i == rows.length - 1 ? 16 : 4),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: row,
-      ),
-    ),
-];
 
 class HoursScreen extends StatefulWidget {
   const HoursScreen({super.key});
@@ -119,22 +99,33 @@ class _HoursScreenState extends State<HoursScreen> {
             );
         return AppSheet(
           title: 'Записать',
-          children: _group(sheetContext, [
-            item(Icons.schedule, 'Часы', _openForm),
-            item(Icons.chat_outlined, 'Разговор', () => showTalkSheet(context)),
-            item(
-              Icons.home_outlined,
-              'Дом или квартира',
-              () => QuickAddHouseSheet.show(context),
+          children: [
+            RowGroup(
+              padding: EdgeInsets.zero,
+              children: [
+                item(Icons.schedule, 'Часы', _openForm),
+                item(
+                  Icons.chat_outlined,
+                  'Разговор',
+                  () => showTalkSheet(context),
+                ),
+                item(
+                  Icons.home_outlined,
+                  'Дом или квартира',
+                  () => QuickAddHouseSheet.show(context),
+                ),
+                item(
+                  Icons.map_outlined,
+                  'Участок',
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AddTerritoryScreen(),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            item(
-              Icons.map_outlined,
-              'Участок',
-              () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AddTerritoryScreen()),
-              ),
-            ),
-          ], side: 0),
+          ],
         );
       },
     );
@@ -437,23 +428,25 @@ class _HoursScreenState extends State<HoursScreen> {
             style: theme.textTheme.titleMedium,
           ),
         ),
-        ..._group(context, [
-          if (booking.partners.isEmpty)
-            const ListTile(title: Text('Ожидается партнер')),
-          for (final partner in booking.partners)
-            ListTile(
-              title: Text(partner.name),
-              subtitle: partner.phone.isEmpty ? null : Text(partner.phone),
-              trailing: partner.phone.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.call),
-                      color: theme.colorScheme.primary,
-                      tooltip: 'Позвонить: ${partner.name}',
-                      onPressed: () => _call(partner.phone),
-                    ),
-            ),
-        ]),
+        RowGroup(
+          children: [
+            if (booking.partners.isEmpty)
+              const ListTile(title: Text('Ожидается партнер')),
+            for (final partner in booking.partners)
+              ListTile(
+                title: Text(partner.name),
+                subtitle: partner.phone.isEmpty ? null : Text(partner.phone),
+                trailing: partner.phone.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.call),
+                        color: theme.colorScheme.primary,
+                        tooltip: 'Позвонить: ${partner.name}',
+                        onPressed: () => _call(partner.phone),
+                      ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -501,32 +494,38 @@ class _HoursScreenState extends State<HoursScreen> {
         ),
       ),
       const SizedBox(height: 8),
-      ..._group(context, [
-        if (entries.isEmpty) ListTile(title: Text('Нет записей', style: muted)),
-        for (final entry in entries)
-          ListTile(
-            onTap: () => _openForm(entry: entry),
-            title: Text.rich(
-              TextSpan(
-                children: [
-                  if (entry.hours > 0)
-                    TextSpan(text: 'Служение ${time(entry.hours)}'),
-                  if (entry.hours > 0 && entry.creditHours > 0)
-                    const TextSpan(text: ' · '),
-                  if (entry.creditHours > 0)
-                    TextSpan(
-                      text: 'ДХД ${time(entry.creditHours)}',
-                      style: TextStyle(color: theme.colorScheme.successText),
-                    ),
-                ],
+      RowGroup(
+        children: [
+          if (entries.isEmpty)
+            ListTile(title: Text('Нет записей', style: muted)),
+          for (final entry in entries)
+            ListTile(
+              onTap: () => _openForm(entry: entry),
+              title: Text.rich(
+                TextSpan(
+                  children: [
+                    if (entry.hours > 0)
+                      TextSpan(text: 'Служение ${time(entry.hours)}'),
+                    if (entry.hours > 0 && entry.creditHours > 0)
+                      const TextSpan(text: ' · '),
+                    if (entry.creditHours > 0)
+                      TextSpan(
+                        text: 'ДХД ${time(entry.creditHours)}',
+                        style: TextStyle(color: theme.colorScheme.successText),
+                      ),
+                  ],
+                ),
+              ),
+              subtitle: entry.notes?.isNotEmpty ?? false
+                  ? Text(entry.notes!)
+                  : null,
+              trailing: const Icon(
+                Icons.edit_outlined,
+                semanticLabel: 'Правка',
               ),
             ),
-            subtitle: entry.notes?.isNotEmpty ?? false
-                ? Text(entry.notes!)
-                : null,
-            trailing: const Icon(Icons.edit_outlined, semanticLabel: 'Правка'),
-          ),
-      ]),
+        ],
+      ),
     ];
   }
 }

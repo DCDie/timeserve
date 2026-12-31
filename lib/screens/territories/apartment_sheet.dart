@@ -129,6 +129,8 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
       child: Text(
         next ? '${label ?? ''} ›' : '‹ ${label ?? ''}',
         semanticsLabel: label == null ? 'Нет соседней' : 'Квартира $label',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
     return Flexible(child: button);
@@ -222,6 +224,7 @@ class _ApartmentSheetState extends State<_ApartmentSheet> {
         DropdownButtonFormField<HouseLanguage>(
           key: ValueKey('language-${fields.value}'),
           isExpanded: true,
+          style: Theme.of(context).textTheme.bodyLarge,
           initialValue: apartment.language,
           decoration: const InputDecoration(labelText: 'Язык'),
           items: [

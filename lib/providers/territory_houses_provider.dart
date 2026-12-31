@@ -53,7 +53,11 @@ int compareHouseLabels(String a, String b) {
   return left.length.compareTo(right.length);
 }
 
-String _labelKey(String label) => label.trim().toLowerCase();
+/// «кв. 5», «кв 5», «квартира 5» и «5» — одна квартира.
+String _labelKey(String label) => label.trim().toLowerCase().replaceFirst(
+  RegExp(r'^(квартира|кв\.?)\s*(?=\d)'),
+  '',
+);
 
 /// Какие номера диапазона будут созданы, а какие уже есть (для предпросмотра).
 ({List<int> added, List<int> skipped}) planApartmentRange(

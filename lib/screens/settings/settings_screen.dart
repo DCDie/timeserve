@@ -13,7 +13,7 @@ import '../../widgets/section_header.dart';
 import '../../widgets/undo_snack_bar.dart';
 import '../../widgets/update_bar.dart';
 import 'backup_section.dart';
-import 'row_group.dart';
+import '../../widgets/row_group.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});

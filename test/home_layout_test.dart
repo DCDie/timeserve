@@ -14,6 +14,7 @@ import 'package:e_stand_assistant/providers/visit_records_provider.dart';
 import 'package:e_stand_assistant/providers/visits_provider.dart';
 import 'package:e_stand_assistant/screens/home/home_screen.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
+import 'package:e_stand_assistant/widgets/quick_add_house_sheet.dart';
 import 'package:e_stand_assistant/widgets/undo_snack_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -122,6 +123,56 @@ void main() {
     HomeScreen.changeTab(4);
     await settle(tester);
     expect(find.text('Приложение'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('быстрое добавление не заводит двойников', (tester) async {
+    await pumpHome(tester, const Size(400, 900));
+    Future<void> add(String territory, String label) async {
+      QuickAddHouseSheet.show(tester.element(find.byType(ListView).first));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), territory);
+      await tester.enterText(fields.at(1), label);
+      // Плитки геометки и фото одной высоты.
+      expect(
+        tester
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text('Текущая геолокация'),
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+            )
+            .height,
+        tester
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text('Добавить фото'),
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+            )
+            .height,
+      );
+      await tester.tap(find.text('Сохранить'));
+      await settle(tester);
+    }
+
+    await add(' 12 ', '7');
+    final storage = tester
+        .element(find.byType(HomeScreen))
+        .read<StorageService>();
+    expect(storage.getAllTerritories(), hasLength(1));
+    expect(storage.getAllTerritoryHouses(), hasLength(1));
+
+    await add('12', '7');
+    expect(find.text('Дом 7 уже есть'), findsOneWidget);
+    expect(storage.getAllTerritoryHouses(), hasLength(1));
     await close(tester);
   });
 

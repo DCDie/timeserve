@@ -8,6 +8,7 @@ import '../../providers/visits_provider.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/date_chips.dart';
 import '../../widgets/search_field.dart';
+import '../../widgets/status_label.dart';
 import '../../widgets/undo_snack_bar.dart';
 import 'add_visit_screen.dart';
 import 'visit_common.dart';
@@ -43,7 +44,6 @@ class _TalkSheetState extends State<_TalkSheet> {
   late final DateTime _initialDate = widget.record?.date ?? DateTime.now();
   late DateTime _date = _initialDate;
   DateTime? _meeting;
-  String? _error;
   bool _saving = false;
 
   @override
@@ -56,12 +56,6 @@ class _TalkSheetState extends State<_TalkSheet> {
   Future<void> _save() async {
     final record = widget.record;
     final text = _notes.text;
-    // Старые записи без текста должны правиться и без него.
-    if (text.trim().isEmpty &&
-        (record == null || (record.notes ?? '').isNotEmpty)) {
-      setState(() => _error = 'Напишите пару слов о разговоре');
-      return;
-    }
     if (_saving) return;
     _saving = true;
     final records = context.read<VisitRecordsProvider>();
@@ -173,11 +167,7 @@ class _TalkSheetState extends State<_TalkSheet> {
       const SizedBox(height: 16),
       TextField(
         controller: _notes,
-        decoration: InputDecoration(
-          labelText: 'Что обсудили',
-          errorText: _error,
-          errorMaxLines: 3,
-        ),
+        decoration: const InputDecoration(labelText: 'Что обсудили'),
         textCapitalization: TextCapitalization.sentences,
         keyboardType: TextInputType.multiline,
         minLines: 4,

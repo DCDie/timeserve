@@ -193,6 +193,29 @@ void main() {
     expect(planApartmentRange(['1'], 1, 2).added, [2]);
   });
 
+  test('кв. 5, кв 5 и квартира 5 — это 5', () async {
+    final houses = TerritoryHousesProvider(storage);
+    await houses.addTerritoryHouse(_unit('h', '14'));
+    for (final (id, label) in [
+      ('a', 'кв. 5'),
+      ('b', 'Кв 6'),
+      ('c', 'квартира 7'),
+    ]) {
+      await houses.addTerritoryHouse(
+        _unit(id, label, parent: 'h', type: HouseUnitType.apartment),
+      );
+    }
+    expect(houses.apartmentExists('h', '5'), isTrue);
+    expect(houses.apartmentExists('h', 'кв.6'), isTrue);
+    expect(houses.apartmentExists('h', '7'), isTrue);
+    expect(planApartmentRange(['кв. 5', 'кв 6', 'квартира 7'], 4, 8).added, [
+      4,
+      8,
+    ]);
+    // Только этот префикс.
+    expect(planApartmentRange(['дом 5', 'квартал 6'], 5, 6).added, [5, 6]);
+  });
+
   test('colliding house ids do not overwrite each other', () async {
     await storage.addTerritoryHouse(_unit('100', '1'));
     await storage.addTerritoryHousesBatch([
@@ -200,10 +223,12 @@ void main() {
       _unit('101', '3'),
     ]);
     await storage.addTerritoryHouse(_unit('101', '4'));
-    expect(
-      storage.getAllTerritoryHouses().map((h) => h.label).toSet(),
-      {'1', '2', '3', '4'},
-    );
+    expect(storage.getAllTerritoryHouses().map((h) => h.label).toSet(), {
+      '1',
+      '2',
+      '3',
+      '4',
+    });
   });
 
   test('a house with apartments stays a house', () async {

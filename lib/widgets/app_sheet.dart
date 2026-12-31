@@ -63,7 +63,12 @@ class AppSheet extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(title, style: theme.textTheme.titleLarge),
+                        child: Text(
+                          title,
+                          style: theme.textTheme.titleLarge,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     IconButton(

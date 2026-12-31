@@ -215,6 +215,15 @@ void main() {
     },
   );
 
+  testWidgets('a talk can be saved without text', (tester) async {
+    await pumpApp(tester, home: const VisitsScreen());
+    await tester.tap(find.byTooltip('Записать разговор: Анна'));
+    await tester.pumpAndSettle();
+    await io(tester, () => tester.tap(find.text('Сохранить')));
+
+    expect(storage.getAllVisitRecords().single.notes, isNull);
+  });
+
   testWidgets('undo restores the record and the studies number', (
     tester,
   ) async {

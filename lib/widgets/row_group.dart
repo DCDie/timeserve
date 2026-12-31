@@ -5,14 +5,21 @@ import 'package:material_ui/material_ui.dart';
 class RowGroup extends StatelessWidget {
   final List<Widget> children;
 
-  const RowGroup({super.key, required this.children});
+  /// [EdgeInsets.zero], если поля уже дал родитель.
+  final EdgeInsets padding;
+
+  const RowGroup({
+    super.key,
+    required this.children,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+  });
 
   @override
   Widget build(BuildContext context) {
     const outer = Radius.circular(16);
     const inner = Radius.circular(4);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 2,

@@ -17,6 +17,7 @@ import '../territories/territory_detail_screen.dart';
 import 'add_visit_screen.dart';
 import 'talk_sheet.dart';
 import 'visit_common.dart';
+import '../../widgets/row_group.dart';
 
 class VisitDetailScreen extends StatefulWidget {
   final Visit visit;
@@ -80,6 +81,7 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('Удалить «${visit.personName}» и $count?'),
         actions: [
           TextButton(
@@ -128,7 +130,7 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: visit.personName,
+        title: 'Посещение',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Назад',
@@ -215,72 +217,72 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                 label: const Text('Записать разговор'),
               ),
             ),
-            GroupTile(
-              first: true,
-              child: ListTile(
-                leading: const Icon(Icons.call_outlined),
-                title: const Text('Телефон'),
-                subtitle: phone == null || phone.isEmpty ? null : Text(phone),
-                trailing: phone == null || phone.isEmpty
-                    ? TextButton(
-                        onPressed: () => _editPhone(visit),
-                        child: const Text('Добавить'),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Позвонить: ${visit.personName}',
-                            icon: const Icon(Icons.call),
-                            onPressed: () => _call(phone),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: 'Изменить телефон',
-                            icon: const Icon(Icons.edit),
-                            onPressed: () => _editPhone(visit),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            GroupTile(
-              last: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.event),
-                    title: const Text('Следующая встреча'),
-                    subtitle: meeting == null
-                        ? null
-                        : Text(meetingLabel(meeting)),
-                  ),
-                  // Кнопка под строкой: рядом с заголовком она не влезает при 200%.
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _pickingMeeting
-                        ? MeetingChips(
-                            value: meeting,
-                            onChanged: (date) {
-                              setState(() => _pickingMeeting = false);
-                              visit.nextMeeting = date;
-                              context.read<VisitsProvider>().updateVisit(visit);
-                            },
-                          )
-                        : Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () =>
-                                  setState(() => _pickingMeeting = true),
-                              child: Text(
-                                meeting == null ? 'Назначить' : 'Изменить',
+            RowGroup(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.call_outlined),
+                  title: const Text('Телефон'),
+                  subtitle: phone == null || phone.isEmpty ? null : Text(phone),
+                  trailing: phone == null || phone.isEmpty
+                      ? TextButton(
+                          onPressed: () => _editPhone(visit),
+                          child: const Text('Добавить'),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Позвонить: ${visit.personName}',
+                              icon: const Icon(Icons.call),
+                              onPressed: () => _call(phone),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              tooltip: 'Изменить телефон',
+                              icon: const Icon(Icons.edit),
+                              onPressed: () => _editPhone(visit),
+                            ),
+                          ],
+                        ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.event),
+                      title: const Text('Следующая встреча'),
+                      subtitle: meeting == null
+                          ? null
+                          : Text(meetingLabel(meeting)),
+                    ),
+                    // Кнопка под строкой: рядом с заголовком она не влезает при 200%.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _pickingMeeting
+                          ? MeetingChips(
+                              value: meeting,
+                              onChanged: (date) {
+                                setState(() => _pickingMeeting = false);
+                                visit.nextMeeting = date;
+                                context.read<VisitsProvider>().updateVisit(
+                                  visit,
+                                );
+                              },
+                            )
+                          : Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () =>
+                                    setState(() => _pickingMeeting = true),
+                                child: Text(
+                                  meeting == null ? 'Назначить' : 'Изменить',
+                                ),
                               ),
                             ),
-                          ),
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             const SectionHeader('История разговоров'),
             if (records.isEmpty)
@@ -288,23 +290,22 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Text('Нет записей', style: muted),
               ),
-            for (final (i, record) in records.indexed)
-              GroupTile(
-                key: ValueKey(record.id),
-                first: i == 0,
-                last: i == records.length - 1,
-                child: ListTile(
-                  title: Text(dayLabel(record.date), style: muted),
-                  subtitle: record.notes == null || record.notes!.isEmpty
-                      ? null
-                      : Text(record.notes!, style: theme.textTheme.bodyLarge),
-                  onTap: () => showTalkRecordSheet(
-                    context,
-                    visit: visit,
-                    record: record,
+            RowGroup(
+              children: [
+                for (final record in records)
+                  ListTile(
+                    title: Text(dayLabel(record.date), style: muted),
+                    subtitle: record.notes == null || record.notes!.isEmpty
+                        ? null
+                        : Text(record.notes!, style: theme.textTheme.bodyLarge),
+                    onTap: () => showTalkRecordSheet(
+                      context,
+                      visit: visit,
+                      record: record,
+                    ),
                   ),
-                ),
-              ),
+              ],
+            ),
           ],
         ),
       ),

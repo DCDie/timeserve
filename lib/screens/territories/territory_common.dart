@@ -32,18 +32,17 @@ String dayText(DateTime date) => DateFormat(
   'ru',
 ).format(date);
 
-VisitStatus visitKind(Visit visit) => visit.isStudy
-    ? VisitStatus.study
-    : visit.isReturnVisit
-    ? VisitStatus.repeat
-    : VisitStatus.firstTalk;
-
 /// Одна отметка дома или квартиры; null — без отметки.
 VisitStatus? unitStatus(TerritoryHouse house, List<Visit> visits) {
   if (house.isHardRefusal) return VisitStatus.refusal;
-  if (visits.any((v) => v.isStudy)) return VisitStatus.study;
-  if (visits.any((v) => v.isReturnVisit)) return VisitStatus.repeat;
-  if (visits.isNotEmpty) return VisitStatus.firstTalk;
+  final kinds = visits.map(visitStatus).toSet();
+  for (final kind in const [
+    VisitStatus.study,
+    VisitStatus.repeat,
+    VisitStatus.firstTalk,
+  ]) {
+    if (kinds.contains(kind)) return kind;
+  }
   return house.notHomeAt != null ? VisitStatus.notHome : null;
 }
 
@@ -61,34 +60,25 @@ Map<String, List<Visit>> visitsByHouse(Iterable<Visit> visits) {
   return result;
 }
 
-/// Строки группой: зазор 2, скругление 16 снаружи и 4 внутри.
-class RowGroup extends StatelessWidget {
-  final List<Widget> children;
-
-  const RowGroup(this.children, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    const outer = Radius.circular(16);
-    const inner = Radius.circular(4);
-    return Column(
-      children: [
-        for (var i = 0; i < children.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              clipBehavior: Clip.antiAlias,
-              borderRadius: BorderRadius.vertical(
-                top: i == 0 ? outer : inner,
-                bottom: i == children.length - 1 ? outer : inner,
-              ),
-              child: children[i],
-            ),
-          ),
-      ],
-    );
-  }
+/// Метка, уже занятая домом этого участка; null — свободна.
+String? takenHouseError(
+  StorageService storage,
+  String territoryId,
+  HouseUnitType unitType,
+  String label, {
+  String? exceptId,
+}) {
+  final wanted = label.trim().toLowerCase();
+  final taken = storage
+      .getTopLevelHousesForTerritory(territoryId)
+      .where(
+        (h) =>
+            h.id != exceptId &&
+            h.unitType == unitType &&
+            h.label.trim().toLowerCase() == wanted,
+      )
+      .firstOrNull;
+  return taken == null ? null : '${houseTitle(taken)} уже есть';
 }
 
 String houseDeletedMessage(TerritoryHouse house) =>
@@ -102,6 +92,7 @@ Future<bool> _confirmDelete(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: Text(content),
       actions: [

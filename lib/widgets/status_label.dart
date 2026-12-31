@@ -1,5 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/visit.dart';
+
+/// Обе отметки сразу — это изучение: везде одинаково.
+VisitStatus visitStatus(Visit v) => v.isStudy
+    ? VisitStatus.study
+    : v.isReturnVisit
+    ? VisitStatus.repeat
+    : VisitStatus.firstTalk;
+
 /// Статусы посещений и квартир: значок и слово, не только цвет.
 enum VisitStatus {
   refusal('Ярый отказ', Icons.block),

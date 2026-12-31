@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../models/hour_entry.dart';
 import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -12,8 +11,8 @@ import '../../widgets/section_header.dart';
 import '../../utils/month_report.dart';
 import '../../utils/time_formatter.dart';
 import '../home/home_screen.dart';
-import '../settings/row_group.dart';
-import '../hours/add_hours_screen.dart';
+import '../../widgets/row_group.dart';
+import '../../widgets/quick_add_hours_sheet.dart';
 import 'month_sheets.dart';
 import 'service_year_section.dart';
 
@@ -93,7 +92,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       // Без явного leading: экран работает и как вкладка «Статистика»
       // (возвращаться некуда — стрелки нет), и как пушнутый маршрут из
       // «Ещё», где AppBar сам подставит кнопку «назад».
-      appBar: const CustomAppBar(title: 'Статистика', showLogo: false),
+      appBar: const CustomAppBar(title: 'Статистика'),
       body: ContentWidth(
         child: Consumer3<HoursProvider, VisitsProvider, SettingsProvider>(
           builder:
@@ -288,7 +287,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                               ].join(' · '),
                             ),
                             trailing: const Icon(Icons.edit_outlined),
-                            onTap: () => _editEntry(entry),
+                            onTap: () =>
+                                QuickAddHoursSheet.show(context, entry: entry),
                           ),
                       Align(
                         alignment: Alignment.centerLeft,
@@ -308,13 +308,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               },
         ),
       ),
-    );
-  }
-
-  Future<void> _editEntry(HourEntry entry) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => AddHoursScreen(entryToEdit: entry)),
     );
   }
 
