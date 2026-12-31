@@ -1,1 +1,5 @@
-Sign in to your stand account with Telegram, no username or password needed. Fixes and improvements.
+A new look for iPhone: large titles, cards and glass bars on iOS 26.
+Choose the app colour in Settings.
+Save a copy of all your records to a file and load it back.
+Search and filters in visits, and log a conversation right from the list.
+Bring back a deleted record with Undo.
