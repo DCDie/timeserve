@@ -10,6 +10,8 @@ import '../../widgets/ios_glass.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/ios_controls.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/status_label.dart';
 import 'add_visit_screen.dart';
@@ -56,30 +58,56 @@ class _VisitsScreenState extends State<VisitsScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<VisitsProvider>();
+    final add = PrimaryAction(
+      icon: Icons.person_add,
+      label: 'Новый',
+      tooltip: 'Добавить посещение',
+      onPressed: _add,
+    );
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Посещения'),
-      body: ContentWidth(child: _body(context, provider)),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        tooltip: 'Добавить посещение',
-        icon: const Icon(Icons.person_add),
-        label: const Text('Новый'),
+      appBar: CustomAppBar(
+        title: 'Посещения',
+        largeTitle: true,
+        primaryAction: add,
       ),
+      extendBodyBehindAppBar: isIos,
+      body: ContentWidth(child: _body(context, provider)),
+      floatingActionButton: add.fab,
     );
   }
 
+  /// iOS: крупный заголовок прокручивается вместе со всем.
+  Widget _iosScroll(List<Widget> slivers) => CustomScrollView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    slivers: [
+      const SliverToBoxAdapter(child: LargeTitle('Посещения')),
+      ...slivers,
+    ],
+  );
+
+  Widget _filled(Widget child) =>
+      SliverFillRemaining(hasScrollBody: false, child: child);
+
+  Future<void> _delete(Visit visit) => deleteVisitWithConfirm(
+    context,
+    visit,
+    context.read<StorageService>().getVisitRecords(visit.id).length,
+  );
+
   Widget _body(BuildContext context, VisitsProvider provider) {
     if (provider.isLoading) {
-      return const Center(child: LoadingIndicator());
+      const loading = Center(child: LoadingIndicator());
+      return isIos ? _iosScroll([_filled(loading)]) : loading;
     }
     if (provider.visits.isEmpty) {
-      return EmptyState(
+      final empty = EmptyState(
         icon: Icons.people_outline,
         message:
             'Следите за своими повторными\nпосещениями и изучениями,\nпосещая их.',
         actionLabel: 'Добавить посещение',
         onAction: _add,
       );
+      return isIos ? _iosScroll([_filled(empty)]) : empty;
     }
 
     // Записи читаются одним проходом на всю перестройку списка;
@@ -133,6 +161,39 @@ class _VisitsScreenState extends State<VisitsScreen> {
         return lastDate(b).compareTo(lastDate(a));
       });
 
+    Widget row(Visit visit) {
+      final note = latest[visit.id]?.notes;
+      return _VisitRow(
+        key: ValueKey(visit.id),
+        visit: visit,
+        preview: note != null && note.isNotEmpty ? note : visit.notes,
+        source: sources[visit.id],
+        lastContact: lastDate(visit),
+      );
+    }
+
+    if (isIos) {
+      return _iosScroll([
+        SliverToBoxAdapter(child: _header()),
+        if (visits.isEmpty)
+          _filled(_notFound())
+        else
+          SliverList.builder(
+            itemCount: visits.length,
+            itemBuilder: (_, i) => RowCard(
+              isFirst: i == 0,
+              isLast: i == visits.length - 1,
+              child: SwipeToDelete(
+                key: ValueKey(visits[i].id),
+                onDelete: () => _delete(visits[i]),
+                child: row(visits[i]),
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(child: SizedBox(height: 16 + tabBarInset(context))),
+      ]);
+    }
+
     return ListView.builder(
       // Снизу место под кнопку «Новый».
       padding: EdgeInsets.only(bottom: 96 + tabBarInset(context)),
@@ -141,15 +202,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
       itemBuilder: (context, index) {
         if (index == 0) return _header();
         if (visits.isEmpty) return _notFound();
-        final visit = visits[index - 1];
-        final note = latest[visit.id]?.notes;
-        return _VisitRow(
-          key: ValueKey(visit.id),
-          visit: visit,
-          preview: note != null && note.isNotEmpty ? note : visit.notes,
-          source: sources[visit.id],
-          lastContact: lastDate(visit),
-        );
+        return row(visits[index - 1]);
       },
     );
   }
@@ -157,7 +210,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
   Widget _header() => Column(
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: EdgeInsets.fromLTRB(16, isIos ? 0 : 8, 16, 0),
         child: AppSearchField(
           controller: _search,
           onChanged: (_) => setState(() {}),
@@ -237,8 +290,12 @@ class _VisitRow extends StatelessWidget {
                 children: [
                   ExcludeSemantics(
                     child: CircleAvatar(
-                      backgroundColor: colors.primaryContainer,
-                      foregroundColor: colors.onPrimaryContainer,
+                      backgroundColor: isIos
+                          ? colors.primary.withValues(alpha: 0.12)
+                          : colors.primaryContainer,
+                      foregroundColor: isIos
+                          ? iosSoftTint(colors)
+                          : colors.onPrimaryContainer,
                       child: visit.isStudy || name.isEmpty
                           ? const Icon(Icons.menu_book)
                           : Text(
@@ -290,6 +347,7 @@ class _VisitRow extends StatelessWidget {
         IconButton(
           tooltip: 'Записать разговор: $name',
           icon: const Icon(Icons.edit_note),
+          color: isIos ? colors.primary : null,
           onPressed: () => showTalkSheet(context, visit: visit),
         ),
         const SizedBox(width: 4),

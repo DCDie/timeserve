@@ -3,13 +3,14 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/visit.dart';
-import '../../providers/territory_houses_provider.dart' show pluralRu;
 import '../../providers/visit_records_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/ios_controls.dart';
+import '../../widgets/ios_glass.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/status_label.dart';
 import '../territories/house_detail_screen.dart';
@@ -76,35 +77,9 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
       showAppSheet<void>(context, builder: (_) => _PhoneSheet(visit: visit));
 
   Future<void> _delete(Visit visit, int records) async {
-    final count =
-        '$records ${pluralRu(records, 'запись', 'записи', 'записей')}';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text('Удалить «${visit.personName}» и $count?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              'Удалить',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    await context.read<VisitsProvider>().deleteVisit(visit.id);
-    if (!mounted) return;
-    navigator.pop();
-    messenger.showSnackBar(const SnackBar(content: Text('Посещение удалено')));
+    final deleted = await deleteVisitWithConfirm(context, visit, records);
+    if (deleted && mounted) navigator.pop();
   }
 
   @override
@@ -130,11 +105,13 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Посещение',
+        title: isIos ? visit.personName : 'Посещение',
+        largeTitle: true,
         leading: AppBackButton(onPressed: () => Navigator.pop(context)),
         actions: [
           PopupMenuButton<bool>(
             tooltip: 'Меню',
+            icon: isIos ? const Icon(Icons.more_horiz) : null,
             onSelected: (edit) {
               if (edit) {
                 Navigator.push(
@@ -147,24 +124,41 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                 _delete(visit, records.length);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: true, child: Text('Править')),
-              PopupMenuItem(value: false, child: Text('Удалить посещение')),
+            itemBuilder: (menu) => [
+              appMenuItem(
+                menu,
+                value: true,
+                icon: Icons.edit_outlined,
+                label: 'Править',
+              ),
+              appMenuItem(
+                menu,
+                value: false,
+                icon: Icons.delete_outline,
+                label: 'Удалить посещение',
+                destructive: true,
+              ),
             ],
           ),
         ],
       ),
+      extendBodyBehindAppBar: isIos,
       body: ContentWidth(
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(
+            bottom: isIos ? 16 + tabBarInset(context) : 24,
+          ),
           children: [
+            if (isIos) LargeTitle(visit.personName),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(16, isIos ? 0 : 8, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(visit.personName, style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 4),
+                  if (!isIos) ...[
+                    Text(visit.personName, style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 4),
+                  ],
                   StatusLabel(visitStatus(visit)),
                   const SizedBox(height: 4),
                   Text('Знакомы с ${dayLabel(visit.date)}', style: muted),
@@ -180,12 +174,17 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
               Builder(
                 builder: (context) {
                   final screen = _sourceScreen(storage, visit);
-                  return ListTile(
+                  final tile = ListTile(
                     leading: const Icon(Icons.location_on_outlined),
                     title: Text(source),
                     trailing: screen == null
                         ? null
-                        : const Icon(Icons.chevron_right),
+                        : Icon(
+                            Icons.chevron_right,
+                            color: isIos
+                                ? theme.colorScheme.onSurfaceVariant
+                                : null,
+                          ),
                     onTap: screen == null
                         ? null
                         : () async {
@@ -197,6 +196,16 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                             if (mounted) setState(() {});
                           },
                   );
+                  return isIos
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: RowCard(
+                            isFirst: true,
+                            isLast: true,
+                            child: tile,
+                          ),
+                        )
+                      : tile;
                 },
               ),
             if (notes != null && notes.isNotEmpty)
@@ -255,15 +264,18 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: _pickingMeeting
-                          ? MeetingChips(
-                              value: meeting,
-                              onChanged: (date) {
-                                setState(() => _pickingMeeting = false);
-                                visit.nextMeeting = date;
-                                context.read<VisitsProvider>().updateVisit(
-                                  visit,
-                                );
-                              },
+                          ? _onCard(
+                              theme,
+                              MeetingChips(
+                                value: meeting,
+                                onChanged: (date) {
+                                  setState(() => _pickingMeeting = false);
+                                  visit.nextMeeting = date;
+                                  context.read<VisitsProvider>().updateVisit(
+                                    visit,
+                                  );
+                                },
+                              ),
                             )
                           : Align(
                               alignment: Alignment.centerRight,
@@ -282,23 +294,40 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
             ),
             const SectionHeader('История разговоров'),
             if (records.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Нет записей', style: muted),
-              ),
+              isIos
+                  ? RowGroup(
+                      children: [
+                        ListTile(title: Text('Нет записей', style: muted)),
+                      ],
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Нет записей', style: muted),
+                    ),
             RowGroup(
               children: [
                 for (final record in records)
-                  ListTile(
-                    title: Text(dayLabel(record.date), style: muted),
-                    subtitle: record.notes == null || record.notes!.isEmpty
-                        ? null
-                        : Text(record.notes!, style: theme.textTheme.bodyLarge),
-                    trailing: const Icon(Icons.edit_outlined),
-                    onTap: () => showTalkRecordSheet(
-                      context,
-                      visit: visit,
-                      record: record,
+                  SwipeToDelete(
+                    key: ValueKey(record.id),
+                    onDelete: () => deleteRecordWithUndo(
+                      context.read<VisitRecordsProvider>(),
+                      ScaffoldMessenger.of(context),
+                      record,
+                    ),
+                    child: ListTile(
+                      title: Text(dayLabel(record.date), style: muted),
+                      subtitle: record.notes == null || record.notes!.isEmpty
+                          ? null
+                          : Text(
+                              record.notes!,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                      trailing: const Icon(Icons.edit_outlined),
+                      onTap: () => showTalkRecordSheet(
+                        context,
+                        visit: visit,
+                        record: record,
+                      ),
                     ),
                   ),
               ],
@@ -306,6 +335,22 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Чипы на белой карточке iOS: невыбранные серые, как в листах.
+  Widget _onCard(ThemeData theme, Widget chips) {
+    if (!isIos) return chips;
+    final color = theme.chipTheme.color;
+    return ChipTheme(
+      data: theme.chipTheme.copyWith(
+        color: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? color?.resolve(states)
+              : iosGrey(theme.brightness),
+        ),
+      ),
+      child: chips,
     );
   }
 }
