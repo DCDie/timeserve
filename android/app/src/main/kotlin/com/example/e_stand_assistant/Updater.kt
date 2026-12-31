@@ -33,7 +33,8 @@ object Updater {
     private const val API = "https://api.github.com/repos/DCDie/timeserve/releases/latest"
     private const val PROTOCOL = "https"
     private const val HOST = "github.com"
-    private const val EVERY_MS = 6 * 60 * 60 * 1000L
+    // Без токена GitHub даёт 60 запросов в час с одного IP.
+    private const val EVERY_MS = 15 * 60 * 1000L
     private const val MAX_BYTES = 60 shl 20
 
     private val main = Handler(Looper.getMainLooper())
@@ -45,12 +46,14 @@ object Updater {
 
     private class Release(val version: String, val json: JSONObject)
 
-    fun check(activity: Activity, result: MethodChannel.Result) {
+    // force — кнопка «Проверить обновления»: без паузы и с ошибкой, если проверить не вышло.
+    fun check(activity: Activity, force: Boolean, result: MethodChannel.Result) {
         val context = activity.applicationContext
         val prefs = context.getSharedPreferences("update", Context.MODE_PRIVATE)
         val since = System.currentTimeMillis() - prefs.getLong("checked", 0)
-        if (since in 0 until EVERY_MS) return result.success(null)
+        if (!force && since in 0 until EVERY_MS) return result.success(null)
         thread {
+            var failure: Exception? = null
             val version = try {
                 val release = latest()
                 if (newer(release.version, ownVersion(context))) {
@@ -63,9 +66,17 @@ object Updater {
                 }
             } catch (e: Exception) {
                 Log.w("Updater", e)
+                failure = e
                 null
             }
-            main.post { result.success(version) }
+            main.post {
+                val error = failure
+                if (force && error != null) {
+                    result.error("check_failed", error.message, null)
+                } else {
+                    result.success(version)
+                }
+            }
         }
     }
 

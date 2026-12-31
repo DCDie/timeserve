@@ -11,7 +11,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "timeserve/updater")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "check" -> Updater.check(this, result)
+                    "check" -> Updater.check(this, call.arguments<Boolean>() == true, result)
                     "update" -> Updater.update(this, result)
                     else -> result.notImplemented()
                 }

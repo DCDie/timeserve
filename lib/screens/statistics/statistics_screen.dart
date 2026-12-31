@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../models/hour_entry.dart';
 import '../../providers/hours_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../utils/month_report.dart';
 import '../../utils/status_colors.dart';
 import '../../utils/time_formatter.dart';
 import '../home/home_screen.dart';
@@ -36,6 +38,30 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     visitsProvider.setSelectedMonth(targetMonth);
   }
 
+
+  Future<void> _sendReport(BuildContext buttonContext, String text) async {
+    // iPad показывает меню отправки у кнопки и без её рамки падает.
+    final box = buttonContext.findRenderObject()! as RenderBox;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: text,
+          subject: text.split('\n').first,
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error sharing report: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Не удалось открыть меню отправки. Попробуйте ещё раз.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -74,13 +100,30 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               '${DateFormat('dd.MM.yyyy').format(serviceYearPeriod.start)}–${DateFormat('dd.MM.yyyy').format(serviceYearPeriod.end)}';
 
           // Monthly statistics
-          final currentHours = hoursProvider.currentMonthHours;
           final goalHours = settingsProvider.monthlyHourGoal;
           final studies = visitsProvider.currentMonthStudies;
           final hourCredit = visitsProvider.currentMonthHourCredit;
           final note = visitsProvider.currentMonthNote;
           final selectedMonth = visitsProvider.selectedMonth;
           final monthLabel = _formatMonthLabel(selectedMonth);
+          // Не currentMonthHours: месяц HoursProvider меняется и с главного
+          // экрана, и часы разошлись бы с подписью месяца.
+          final currentHours = hoursProvider.getHoursForMonth(
+            selectedMonth.year,
+            selectedMonth.month,
+          );
+          final regularHours = hoursProvider.getRegularEntryHoursForMonth(
+            selectedMonth.year,
+            selectedMonth.month,
+          );
+          final report = monthReportText(
+            month: selectedMonth,
+            serviceType: settingsProvider.settings.serviceType,
+            regularHours: regularHours,
+            creditHours: hourCredit,
+            studies: studies,
+            note: note,
+          );
           final monthEntries = hoursProvider.getEntriesForMonth(
             selectedMonth.year,
             selectedMonth.month,
@@ -274,14 +317,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               _StatRow(
                 icon: Icons.timelapse_outlined,
                 label: 'Часы без ДХД',
-                value: TimeFormatter.formatHoursToTime(
-                  hoursProvider.getRegularEntryHoursForMonth(
-                    selectedMonth.year,
-                    selectedMonth.month,
-                  ),
-                ),
+                value: TimeFormatter.formatHoursToTime(regularHours),
               ),
               const Divider(),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (buttonContext) => FilledButton.icon(
+                  onPressed: report == null
+                      ? null
+                      : () => _sendReport(buttonContext, report),
+                  icon: const Icon(Icons.send),
+                  label: const Text('Отправить отчёт'),
+                ),
+              ),
+              const SizedBox(height: 8),
 
               // Реальные записи за месяц. Карточки выше показывают итог по
               // формуле (с ДХД и 55-часовым потолком), а здесь видно, что

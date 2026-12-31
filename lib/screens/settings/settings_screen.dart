@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import '../../models/user_settings.dart';
 import '../../utils/status_colors.dart';
 import '../../widgets/content_width.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/update_bar.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -19,6 +21,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   String? _versionLabel;
+  bool _checkingUpdate = false;
 
   @override
   void initState() {
@@ -36,6 +39,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       // PackageInfo can fail on some platforms — show no version then.
     }
+  }
+
+  Future<void> _checkUpdate() async {
+    setState(() => _checkingUpdate = true);
+    final found = await UpdateBar.checkNow();
+    if (!mounted) return;
+    setState(() => _checkingUpdate = false);
+    if (found == true) return; // версию покажет UpdateBar
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          found == false
+              ? 'У вас последняя версия'
+              : 'Не удалось проверить обновления. Проверьте интернет.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -131,6 +151,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+                if (defaultTargetPlatform == TargetPlatform.android)
+                  Center(
+                    child: TextButton(
+                      onPressed: _checkingUpdate ? null : _checkUpdate,
+                      child: const Text('Проверить обновления'),
+                    ),
+                  ),
                 Center(
                   child: TextButton(
                     onPressed: () => _openPrivacyPolicy(context),

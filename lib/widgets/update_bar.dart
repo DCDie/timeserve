@@ -9,6 +9,24 @@ class UpdateBar extends StatefulWidget {
 
   static const channel = MethodChannel('timeserve/updater');
 
+  static final _found = ValueNotifier<String?>(null);
+
+  /// Проверка по кнопке, только Android. true — есть новая версия (панель
+  /// покажет её, даже после «Позже»), false — нет, null — проверить не вышло.
+  static Future<bool?> checkNow() async {
+    try {
+      final version = await channel.invokeMethod<String>('check', true);
+      if (version == null) return false;
+      // Сначала null: иначе повторно найденная версия не известит панель.
+      _found.value = null;
+      _found.value = version;
+      return true;
+    } catch (e) {
+      debugPrint('Update check failed: $e');
+      return null;
+    }
+  }
+
   @override
   State<UpdateBar> createState() => _UpdateBarState();
 }
@@ -24,18 +42,29 @@ class _UpdateBarState extends State<UpdateBar> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    UpdateBar._found.addListener(_onFound);
     _check();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    UpdateBar._found.removeListener(_onFound);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _check();
+  }
+
+  void _onFound() {
+    final version = UpdateBar._found.value;
+    if (version == null) return;
+    setState(() {
+      _version = version;
+      _dismissed = false;
+    });
   }
 
   Future<T?> _invoke<T>(String method) async {
