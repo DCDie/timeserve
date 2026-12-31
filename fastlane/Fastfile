@@ -53,6 +53,11 @@ def notes(locale)
   locale.start_with?("ru") ? "Исправления ошибок и улучшения." : "Bug fixes and improvements."
 end
 
+def review_notes
+  File.read("../docs/APP_STORE.md", encoding: "UTF-8")[/^## App Review Information: Notes\n+```\n(.+?)\n```/m, 1] ||
+    UI.user_error!("В docs/APP_STORE.md нет заметки для проверки")
+end
+
 platform :ios do
   desc "Решить, нужен ли выпуск (ничего не меняет)"
   lane :decide do
@@ -91,8 +96,9 @@ platform :ios do
       build_number: build,
       skip_binary_upload: true,
       skip_screenshots: true,
-      metadata_path: Dir.mktmpdir, # пусто: кроме «Что нового» ничего не меняем
+      metadata_path: Dir.mktmpdir, # пусто: меняем только «Что нового» и заметку для проверки
       release_notes: locales.to_h { |l| [l, notes(l)] },
+      app_review_information: { notes: review_notes },
       submit_for_review: true,
       automatic_release: true,
       force: true,
