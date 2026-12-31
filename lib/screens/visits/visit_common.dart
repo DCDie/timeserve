@@ -1,9 +1,51 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../../models/visit.dart';
+import '../../models/visit_record.dart';
+import '../../providers/visit_records_provider.dart';
+import '../../providers/visits_provider.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/date_chips.dart';
+import '../../widgets/undo_snack_bar.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers/territory_houses_provider.dart' show pluralRu;
+
+/// Вопрос и удаление посещения с его записями; true, если удалили.
+Future<bool> deleteVisitWithConfirm(
+  BuildContext context,
+  Visit visit,
+  int records,
+) async {
+  final count = '$records ${pluralRu(records, 'запись', 'записи', 'записей')}';
+  final confirmed = await confirmDialog(
+    context,
+    title: 'Удалить «${visit.personName}» и $count?',
+    confirm: 'Удалить',
+    destructive: true,
+    scrollable: true,
+  );
+  if (!confirmed || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  await context.read<VisitsProvider>().deleteVisit(visit.id);
+  messenger.showSnackBar(const SnackBar(content: Text('Посещение удалено')));
+  return true;
+}
+
+/// Удаление записи разговора с «Отменить».
+Future<void> deleteRecordWithUndo(
+  VisitRecordsProvider records,
+  ScaffoldMessengerState messenger,
+  VisitRecord record,
+) async {
+  await records.deleteRecord(record.id, record.visitId);
+  showUndoSnackBar(
+    messenger,
+    'Запись удалена',
+    () => records.addRecord(record),
+  );
+}
 
 /// Календарных дней от [from] до [to]; через UTC, чтобы перевод часов не мешал.
 int daysBetween(DateTime from, DateTime to) => DateTime.utc(

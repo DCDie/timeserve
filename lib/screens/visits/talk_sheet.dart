@@ -7,9 +7,10 @@ import '../../providers/visit_records_provider.dart';
 import '../../providers/visits_provider.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/date_chips.dart';
+import '../../widgets/ios_glass.dart';
+import '../../widgets/row_group.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/status_label.dart';
-import '../../widgets/undo_snack_bar.dart';
 import 'add_visit_screen.dart';
 import 'visit_common.dart';
 
@@ -92,12 +93,7 @@ class _TalkSheetState extends State<_TalkSheet> {
     final records = context.read<VisitRecordsProvider>();
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    await records.deleteRecord(record.id, record.visitId);
-    showUndoSnackBar(
-      messenger,
-      'Запись удалена',
-      () => records.addRecord(record),
-    );
+    await deleteRecordWithUndo(records, messenger, record);
   }
 
   Future<void> _newPerson() async {
@@ -135,26 +131,46 @@ class _TalkSheetState extends State<_TalkSheet> {
       for (final v in context.watch<VisitsProvider>().visits)
         if (v.personName.toLowerCase().contains(query)) v,
     ];
+    final colors = Theme.of(context).colorScheme;
     return [
-      ListTile(
-        leading: const Icon(Icons.person_add),
-        title: const Text('Новый человек'),
-        onTap: _newPerson,
+      RowCard(
+        isFirst: true,
+        isLast: true,
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(Icons.person_add),
+          title: const Text('Новый человек'),
+          onTap: _newPerson,
+        ),
       ),
+      if (isIos) const SizedBox(height: 12),
       AppSearchField(controller: _search, onChanged: (_) => setState(() {})),
+      if (isIos) const SizedBox(height: 12),
       // Своя высота, чтобы сотни людей строились по мере прокрутки.
       SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.45,
         child: people.isEmpty
             ? const Center(child: Text('Никого не нашли'))
             : ListView.builder(
+                padding: isIos ? EdgeInsets.zero : null,
                 itemCount: people.length,
-                itemBuilder: (context, i) => ListTile(
-                  title: Text(people[i].personName),
-                  subtitle: Text(visitStatus(people[i]).label),
-                  leading: Icon(visitStatus(people[i]).icon),
-                  onTap: () => setState(() => _visit = people[i]),
-                ),
+                itemBuilder: (context, i) {
+                  final status = visitStatus(people[i]);
+                  return RowCard(
+                    isFirst: i == 0,
+                    isLast: i == people.length - 1,
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      title: Text(people[i].personName),
+                      subtitle: Text(status.label),
+                      leading: Icon(
+                        status.icon,
+                        color: isIos ? status.foreground(colors) : null,
+                      ),
+                      onTap: () => setState(() => _visit = people[i]),
+                    ),
+                  );
+                },
               ),
       ),
     ];
