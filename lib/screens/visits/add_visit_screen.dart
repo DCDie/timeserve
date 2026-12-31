@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/visit.dart';
 import '../../providers/visits_provider.dart';
 import '../../services/storage_service.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/content_width.dart';
-import '../../widgets/unsaved_changes_guard.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/date_chips.dart';
+import '../../widgets/status_label.dart';
+import '../../widgets/unsaved_changes_guard.dart';
+import 'visit_common.dart';
 
+/// Форма посещения: новое или правка [visit]. Новое возвращается из маршрута.
 class AddVisitScreen extends StatefulWidget {
+  final Visit? visit;
   final String? initialPersonName;
   final String? linkedHouseId;
   final String? linkedTerritoryId;
@@ -19,6 +24,7 @@ class AddVisitScreen extends StatefulWidget {
 
   const AddVisitScreen({
     super.key,
+    this.visit,
     this.initialPersonName,
     this.linkedHouseId,
     this.linkedTerritoryId,
@@ -33,210 +39,204 @@ class AddVisitScreen extends StatefulWidget {
 
 class _AddVisitScreenState extends State<AddVisitScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _personNameController = TextEditingController();
-  final _notesController = TextEditingController();
-  final DateTime _initialDate = DateTime.now();
-  late DateTime _selectedDate = _initialDate;
-  bool _isReturnVisit = true;
-  bool _isStudy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialPersonName != null) {
-      _personNameController.text = widget.initialPersonName!;
-    }
-  }
+  late final _name = TextEditingController(
+    text: widget.visit?.personName ?? widget.initialPersonName ?? '',
+  );
+  late final _notes = TextEditingController(text: widget.visit?.notes ?? '');
+  late final _phone = TextEditingController(text: widget.visit?.phone ?? '');
+  late final DateTime _initialDate = widget.visit?.date ?? DateTime.now();
+  late DateTime _date = _initialDate;
+  late final VisitStatus _initialKind = widget.visit == null
+      ? VisitStatus.repeat
+      : visitStatus(widget.visit!);
+  late VisitStatus _kind = _initialKind;
+  late final DateTime? _initialMeeting = widget.visit?.nextMeeting;
+  late DateTime? _meeting = _initialMeeting;
+  bool _saving = false;
 
   @override
   void dispose() {
-    _personNameController.dispose();
-    _notesController.dispose();
+    _name.dispose();
+    _notes.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
-  Future<void> _selectDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-    );
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-      });
-    }
-  }
+  bool _isDirty() =>
+      _name.text !=
+          (widget.visit?.personName ?? widget.initialPersonName ?? '') ||
+      _notes.text != (widget.visit?.notes ?? '') ||
+      _phone.text != (widget.visit?.phone ?? '') ||
+      _date != _initialDate ||
+      _kind != _initialKind ||
+      _meeting != _initialMeeting;
 
   Future<void> _save() async {
-    if (_formKey.currentState!.validate()) {
-      final linkedHouseId = widget.linkedHouseId;
-      if (linkedHouseId != null &&
-          context
-              .read<StorageService>()
-              .getVisitsForHouse(linkedHouseId)
-              .isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Для этого дома уже есть посещение')),
-        );
-        return;
-      }
-
-      final visit = Visit(
-        date: _selectedDate,
-        personName: _personNameController.text,
-        notes: _notesController.text.isEmpty ? null : _notesController.text,
-        isReturnVisit: _isReturnVisit,
-        isStudy: _isStudy,
-        houseId: widget.linkedHouseId,
-        territoryId: widget.linkedTerritoryId,
-        territoryFieldNumberSnapshot: widget.linkedTerritoryFieldNumber,
-        houseLabelSnapshot: widget.linkedHouseLabel,
-        visitSource:
-            widget.source ??
-            (widget.linkedHouseId != null
-                ? VisitSource.house
-                : VisitSource.manual),
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final old = widget.visit;
+    final linkedHouseId = widget.linkedHouseId;
+    final messenger = ScaffoldMessenger.of(context);
+    if (linkedHouseId != null &&
+        context
+            .read<StorageService>()
+            .getVisitsForHouse(linkedHouseId)
+            .isNotEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Для этого дома уже есть посещение')),
       );
-
-      await context.read<VisitsProvider>().addVisit(visit);
-
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Посещение успешно добавлено')),
-        );
-      }
+      return;
     }
+    _saving = true;
+    // Пока тип не трогали, старые флаги остаются как были (бывают оба сразу).
+    final keepKind = old != null && _kind == _initialKind;
+    final phone = _phone.text.trim();
+    final visit = Visit(
+      id: old?.id,
+      date: _date,
+      personName: _name.text,
+      notes: _notes.text.isEmpty ? null : _notes.text,
+      isReturnVisit: keepKind ? old.isReturnVisit : _kind == VisitStatus.repeat,
+      isStudy: keepKind ? old.isStudy : _kind == VisitStatus.study,
+      phone: phone.isEmpty ? null : phone,
+      nextMeeting: _meeting,
+      houseId: old != null ? old.houseId : linkedHouseId,
+      territoryId: old != null ? old.territoryId : widget.linkedTerritoryId,
+      territoryFieldNumberSnapshot: old != null
+          ? old.territoryFieldNumberSnapshot
+          : widget.linkedTerritoryFieldNumber,
+      houseLabelSnapshot: old != null
+          ? old.houseLabelSnapshot
+          : widget.linkedHouseLabel,
+      visitSource: old != null
+          ? old.visitSource
+          : widget.source ??
+                (linkedHouseId != null
+                    ? VisitSource.house
+                    : VisitSource.manual),
+    );
+    final visits = context.read<VisitsProvider>();
+    final navigator = Navigator.of(context);
+    await (old == null ? visits.addVisit(visit) : visits.updateVisit(visit));
+    if (!mounted) return;
+    navigator.pop(visit);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          old == null ? 'Посещение добавлено' : 'Посещение обновлено',
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final meeting = _meeting;
     return UnsavedChangesGuard(
-      listenables: [_personNameController, _notesController],
-      isDirty: () =>
-          _personNameController.text != (widget.initialPersonName ?? '') ||
-          _notesController.text.isNotEmpty ||
-          _selectedDate != _initialDate ||
-          !_isReturnVisit ||
-          _isStudy,
+      listenables: [_name, _notes, _phone],
+      isDirty: _isDirty,
       child: Scaffold(
         appBar: CustomAppBar(
-          title: 'Добавить посещение',
+          title: widget.visit == null ? 'Новый человек' : 'Правка посещения',
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: 'Назад',
             onPressed: () => Navigator.maybePop(context),
           ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.check),
-              tooltip: 'Сохранить',
-              onPressed: _save,
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              16 + MediaQuery.viewInsetsOf(context).bottom,
             ),
-          ],
+            // Та же ширина, что у ContentWidth, но без растяжения по высоте.
+            child: Align(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 700),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: largeButtonStyle,
+                    onPressed: _save,
+                    child: const Text('Сохранить'),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
         body: ContentWidth(
           child: Form(
             key: _formKey,
-            child: ListView(
+            // Не ListView: поле вне экрана не должно выпадать из проверки.
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              children: [
-                // Date picker
-                Semantics(
-                  button: true,
-                  child: InkWell(
-                    onTap: () => _selectDate(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outline,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    decoration: const InputDecoration(
+                      labelText: 'Имя человека',
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Введите имя'
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final kind in const [
+                        VisitStatus.firstTalk,
+                        VisitStatus.repeat,
+                        VisitStatus.study,
+                      ])
+                        ChoiceChip(
+                          label: Text(kind.label),
+                          selected: _kind == kind,
+                          onSelected: (_) => setState(() => _kind = kind),
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_today),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              DateFormat('dd.MM.yyyy').format(_selectedDate),
-                              style: Theme.of(context).textTheme.bodyLarge,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-
-                // Person name
-                TextFormField(
-                  controller: _personNameController,
-                  decoration: InputDecoration(
-                    labelText: 'Имя человека',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    prefixIcon: const Icon(Icons.person),
+                  const SizedBox(height: 16),
+                  const Text('Дата знакомства'),
+                  DateChips(
+                    value: _date,
+                    onChanged: (d) => setState(() => _date = d),
                   ),
-                  textInputAction: TextInputAction.next,
-                  keyboardType: TextInputType.text,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Введите имя';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Return visit toggle
-                SwitchListTile(
-                  title: const Text('Повторное посещение'),
-                  value: _isReturnVisit,
-                  onChanged: (value) {
-                    setState(() {
-                      _isReturnVisit = value;
-                      if (value) {
-                        _isStudy = false;
-                      }
-                    });
-                  },
-                ),
-
-                // Study toggle
-                SwitchListTile(
-                  title: const Text('Изучение'),
-                  value: _isStudy,
-                  onChanged: (value) {
-                    setState(() {
-                      _isStudy = value;
-                      if (value) {
-                        _isReturnVisit = false;
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Notes
-                TextFormField(
-                  controller: _notesController,
-                  decoration: InputDecoration(
-                    labelText: 'Примечание',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _notes,
+                    decoration: const InputDecoration(labelText: 'Примечание'),
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    minLines: 3,
+                    maxLines: 8,
                   ),
-                  textInputAction: TextInputAction.newline,
-                  keyboardType: TextInputType.multiline,
-                  maxLines: 4,
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _phone,
+                    decoration: const InputDecoration(labelText: 'Телефон'),
+                    keyboardType: TextInputType.phone,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    meeting == null
+                        ? 'Следующая встреча'
+                        : 'Следующая встреча: ${dayLabel(meeting)}',
+                  ),
+                  MeetingChips(
+                    value: meeting,
+                    onChanged: (d) => setState(() => _meeting = d),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
