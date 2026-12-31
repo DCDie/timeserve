@@ -277,6 +277,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: const Text('Открыть снова'),
                     ),
                     TextButton(
+                      onPressed: () => auth.login(browser: true),
+                      child: const Text('Войти через браузер'),
+                    ),
+                    TextButton(
                       onPressed: auth.cancel,
                       child: const Text('Отмена'),
                     ),

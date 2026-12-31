@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-/// Ссылки `timeserve://stand-login`, которыми браузер возвращает в приложение
-/// после входа через Telegram. Наблюдатель должен быть добавлен раньше, чем
+/// Ссылки `timeserve://stand-login`, которыми Telegram или браузер возвращают в
+/// приложение после входа через Telegram. Наблюдатель должен быть добавлен раньше, чем
 /// у MaterialApp, иначе тот примет ссылку за маршрут.
 class StandLinks with WidgetsBindingObserver {
   StandLinks._();

@@ -41,7 +41,7 @@
                 <data android:scheme="homewidget" />
             </intent-filter>
         </activity>
-        <!-- Возврат из браузера после входа через Telegram (AuthRedirectActivity.kt). -->
+        <!-- Возврат из Telegram или браузера после входа через Telegram (AuthRedirectActivity.kt). -->
         <activity
             android:name=".AuthRedirectActivity"
             android:exported="true"

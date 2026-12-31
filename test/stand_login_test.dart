@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +9,7 @@ import 'package:e_stand_assistant/providers/stand_bookings_provider.dart';
 import 'package:e_stand_assistant/screens/settings/settings_screen.dart';
 import 'package:e_stand_assistant/services/storage_service.dart';
 import 'package:e_stand_assistant/utils/stand_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -21,6 +23,8 @@ class _Launcher extends UrlLauncherPlatform {
   final modes = <PreferredLaunchMode>[];
   bool customTabs = true;
   int closed = 0;
+  // Ответ на tg: — false или исключение, если Telegram не установлен.
+  Future<bool> Function() telegram = () async => true;
 
   @override
   get linkDelegate => null;
@@ -29,7 +33,7 @@ class _Launcher extends UrlLauncherPlatform {
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     urls.add(Uri.parse(url));
     modes.add(options.mode);
-    return true;
+    return url.startsWith('tg:') ? telegram() : true;
   }
 
   @override
@@ -52,6 +56,8 @@ void main() {
   late _Launcher launcher;
   late List<http.Request> requests;
   late http.Response Function(http.Request) server;
+  late List<http.Request> crossapp;
+  late Future<http.Response> Function() telegram;
 
   http.Response json(Object body, [int status = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status);
@@ -64,6 +70,10 @@ void main() {
     storage = StorageService(hiveDirectoryPathOverride: tempDir.path);
     await storage.init();
     client = MockClient((request) async {
+      if (request.url.host == 'oauth.telegram.org') {
+        crossapp.add(request);
+        return telegram();
+      }
       requests.add(request);
       return server(request);
     });
@@ -81,6 +91,8 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('stand_login_test_');
     requests = [];
     server = ok;
+    crossapp = [];
+    telegram = () async => json({'error': 'Invalid redirect_uri'});
     UrlLauncherPlatform.instance = launcher = _Launcher();
   });
 
@@ -152,6 +164,117 @@ void main() {
       // Та же ссылка второй раз ничего не делает.
       await link('code=c1');
       expect(requests, hasLength(2));
+    });
+
+    const tg = 'tg://resolve?domain=oauth&startapp=t1';
+    String challenge() => base64UrlEncode(
+      sha256
+          .convert(ascii.encode(settings.settings.standPendingVerifier!))
+          .bytes,
+    ).replaceAll('=', '');
+
+    test('Telegram opens directly and its code is exchanged', () async {
+      telegram = () async => json({'url': tg});
+      await auth.login();
+
+      final request = crossapp.single;
+      expect(request.method, 'GET');
+      expect(request.headers['Accept'], 'application/json');
+      expect(
+        request.url.origin + request.url.path,
+        'https://oauth.telegram.org/crossapp',
+      );
+      expect(request.url.queryParameters, {
+        'client_id': '8269307575',
+        'response_type': 'code',
+        'scope': 'openid profile',
+        'redirect_uri': 'timeserve://stand-login',
+        'code_challenge': challenge(),
+        'code_challenge_method': 'S256',
+        'android_sdk': '1',
+      });
+      expect(launcher.urls, [Uri.parse(tg)]);
+      expect(launcher.modes.single, PreferredLaunchMode.externalApplication);
+      expect(auth.state, StandLoginState.waiting);
+
+      final verifier = settings.settings.standPendingVerifier!;
+      await link('code=t1');
+      expect(requests.first.bodyFields, {'code': 't1', 'verifier': verifier});
+      expect(settings.settings.standSession, 's1');
+    });
+
+    test('iOS asks with ios_sdk', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await auth.login();
+      expect(crossapp.single.url.queryParameters['ios_sdk'], '1');
+      expect(
+        crossapp.single.url.queryParameters.containsKey('android_sdk'),
+        isFalse,
+      );
+    });
+
+    test('without Telegram the browser gets the same challenge', () async {
+      Future<void> check(String reason, {int opened = 1}) async {
+        launcher.urls.clear();
+        await auth.login();
+        expect(launcher.urls, hasLength(opened), reason: reason);
+        final url = launcher.urls.last;
+        expect(url.path, '/auth/telegram/start/', reason: reason);
+        expect(url.queryParameters['app'], challenge(), reason: reason);
+        expect(auth.state, StandLoginState.waiting, reason: reason);
+        expect(auth.error, isNull, reason: reason);
+      }
+
+      await check('error answer');
+      telegram = () async => json({'url': 'https://example.com/'});
+      await check('not a tg url');
+      telegram = () async => json({'url': tg}, 500);
+      await check('status');
+      telegram = () async => http.Response('<html>', 200);
+      await check('not json');
+      telegram = () async => throw http.ClientException('offline');
+      await check('offline');
+      telegram = () => Completer<http.Response>().future;
+      await check('timeout');
+      telegram = () async => json({'url': tg});
+      launcher.telegram = () async => false;
+      await check('not installed', opened: 2);
+      launcher.telegram = () async => throw Exception('no handler');
+      await check('launch throws', opened: 2);
+    });
+
+    test('the browser can be forced', () async {
+      await auth.login(browser: true);
+      expect(crossapp, isEmpty);
+      expect(launcher.urls.single.path, '/auth/telegram/start/');
+    });
+
+    test('cancel while Telegram is asked opens nothing', () async {
+      for (final answer in [
+        json({'url': tg}),
+        json({'error': 'x'}),
+      ]) {
+        final response = Completer<http.Response>();
+        telegram = () => response.future;
+        final login = auth.login();
+        await settle();
+        await auth.cancel();
+        response.complete(answer);
+        await login;
+        expect(launcher.urls, isEmpty);
+        expect(auth.state, StandLoginState.idle);
+      }
+    });
+
+    test('a refusal in Telegram', () async {
+      telegram = () async => json({'url': tg});
+      await auth.login();
+      await link('error=access_denied&error_description=no');
+      expect(auth.error, 'Вход отменён.');
+      await auth.login();
+      await link('error=server_error');
+      expect(auth.error, contains('Не удалось войти'));
     });
 
     test('without custom tabs the external browser is used', () async {
@@ -288,6 +411,7 @@ void main() {
     await io(() => tester.tap(find.text('Войти через Telegram')));
     expect(find.text('Ждём подтверждения в Telegram…'), findsOneWidget);
     expect(find.text('Открыть снова'), findsOneWidget);
+    await io(() => tester.tap(find.text('Войти через браузер')));
     await io(() => tester.tap(find.text('Отмена')));
 
     await io(() => tester.tap(find.text('Войти через Telegram')));

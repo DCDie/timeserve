@@ -128,7 +128,7 @@ TimeServe is an unofficial personal journal for the ministry of Jehovah's Witnes
 
 All features work without any login. The app does not create accounts.
 
-The only optional login is in the last tab (Настройки / Settings), section "АККАУНТ СТЕНДА", button "Войти через Telegram". It opens a sign-in page of e-stand.md, a service run by the same developer, inside the app; the user confirms in Telegram. It works only for people whose Telegram is already linked to a stand account by an administrator, and only shows the user's own stand bookings on the hours screen (middle tab).
+The only optional login is in the last tab (Настройки / Settings), section "АККАУНТ СТЕНДА", button "Войти через Telegram". The sign-in is confirmed in the Telegram app; without it, on a sign-in page of e-stand.md (a service run by the same developer) in the browser inside the app. It works only for people whose Telegram is already linked to a stand account by an administrator, and only shows the user's own stand bookings on the hours screen (middle tab).
 
 Permissions: location is used only to put a house or apartment pin on the map (current position button and map picker). Camera and photo library are used only to attach photos to territories and houses. Photos and coordinates stay on the device.
 

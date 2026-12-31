@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 
-// Принимает timeserve://stand-login из браузера и отдаёт уже запущенному
+// Принимает timeserve://stand-login из Telegram или браузера и отдаёт уже запущенному
 // MainActivity. Фильтр прямо на MainActivity (singleTop, поверх него открыта
 // вкладка) создал бы второй экземпляр и второй Flutter на тех же файлах Hive.
 class AuthRedirectActivity : Activity() {

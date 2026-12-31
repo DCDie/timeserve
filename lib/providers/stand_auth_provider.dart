@@ -13,8 +13,15 @@ import 'stand_bookings_provider.dart';
 
 enum StandLoginState { idle, waiting, exchanging }
 
-/// Вход в стенд через Telegram (PKCE): браузер возвращает одноразовый код,
-/// а сессию за него дают только тому, кто знает verifier.
+/// Другой адрес — только для проверки:
+/// `--dart-define=TELEGRAM_OAUTH_URL=...`.
+const _telegramBaseUrl = String.fromEnvironment(
+  'TELEGRAM_OAUTH_URL',
+  defaultValue: 'https://oauth.telegram.org',
+);
+
+/// Вход в стенд через Telegram (PKCE): Telegram или браузер возвращает
+/// одноразовый код, а сессию за него дают только тому, кто знает verifier.
 class StandAuthProvider with ChangeNotifier {
   StandAuthProvider(this._settings, this._bookings, {http.Client? client})
       : _client = client ?? http.Client() {
@@ -45,13 +52,15 @@ class StandAuthProvider with ChangeNotifier {
 
   StandLoginState _state = StandLoginState.idle;
   String? _error;
-  // Отличает нынешнюю попытку от прежней, чей браузер ещё не ответил.
+  // Отличает нынешнюю попытку от прежней, которая ещё что-то открывает.
   int _attempt = 0;
 
   StandLoginState get state => _state;
   String? get error => _error;
 
-  Future<void> login() async {
+  /// Сначала прямо в приложение Telegram, без браузера; [browser] — сразу на
+  /// страницу входа.
+  Future<void> login({bool browser = false}) async {
     final attempt = ++_attempt;
     final random = Random.secure();
     final verifier = _base64Url(List.generate(32, (_) => random.nextInt(256)));
@@ -59,6 +68,8 @@ class StandAuthProvider with ChangeNotifier {
     _set(StandLoginState.waiting);
     try {
       await _settings.savePendingStandLogin(verifier);
+      if (!browser && await _openTelegram(challenge, attempt)) return;
+      if (attempt != _attempt) return;
       final url = Uri.parse(
         '$standBaseUrl/auth/telegram/start/?app=$challenge',
       );
@@ -78,6 +89,38 @@ class StandAuthProvider with ChangeNotifier {
           'Не удалось открыть страницу входа. Проверьте интернет и повторите.',
         );
       }
+    }
+  }
+
+  /// false — Telegram не открыт, нужен вход через браузер.
+  Future<bool> _openTelegram(String challenge, int attempt) async {
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    try {
+      final response = await _client.get(
+        Uri.parse('$_telegramBaseUrl/crossapp').replace(queryParameters: {
+          // Открытый id бота e-stand.
+          'client_id': '8269307575',
+          'response_type': 'code',
+          'scope': 'openid profile',
+          'redirect_uri': 'timeserve://stand-login',
+          'code_challenge': challenge,
+          'code_challenge_method': 'S256',
+          ios ? 'ios_sdk' : 'android_sdk': '1',
+        }),
+        headers: {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 5));
+      final data = jsonDecode(response.body);
+      final url = data is Map ? Uri.tryParse('${data['url']}') : null;
+      // Ошибки (например, незарегистрированный redirect_uri) приходят с 200.
+      if (response.statusCode != 200 || url == null || url.scheme != 'tg') {
+        return false;
+      }
+      if (attempt != _attempt) return false;
+      // false или исключение — Telegram не установлен.
+      return await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Stand Telegram app error: $e');
+      return false;
     }
   }
 
@@ -111,9 +154,12 @@ class StandAuthProvider with ChangeNotifier {
       await _closeBrowser();
       final code = uri.queryParameters['code'];
       if (code == null) {
+        final error = uri.queryParameters['error'];
         _set(
           StandLoginState.idle,
-          _errors[uri.queryParameters['error']] ?? _errors['failed'],
+          // access_denied — отказ в самом Telegram.
+          _errors[error == 'access_denied' ? 'cancelled' : error] ??
+              _errors['failed'],
         );
         return;
       }
