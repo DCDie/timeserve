@@ -19,6 +19,10 @@ on:
         description: Выпускать без изменений в коде или после отклонения
         type: boolean
         default: false
+      replace:
+        description: Снять с проверки ожидающую версию и отправить новую
+        type: boolean
+        default: false
 
 permissions:
   contents: write # только для тега appstore-v*
@@ -45,6 +49,7 @@ jobs:
       EVENT: ${{ github.event_name }}
       DRY_RUN: ${{ inputs.dry_run }}
       FORCE: ${{ inputs.force }}
+      REPLACE: ${{ inputs.replace }}
     steps:
       - name: Проверить ключ App Store Connect
         id: key

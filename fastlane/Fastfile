@@ -24,6 +24,26 @@ def asc_app
   Spaceship::ConnectAPI::App.find(APP_ID) || UI.user_error!("Приложение #{APP_ID} не найдено: проверьте ключ")
 end
 
+def replace?
+  ENV["REPLACE"] == "true" && ENV["EVENT"] == "workflow_dispatch"
+end
+
+# Не reject_if_possible у deliver: он переименовывает версию до отмены и не дожидается конца CANCELING.
+def cancel_review(app, version)
+  submission = app.get_in_progress_review_submissions(platform: "IOS").find(&:includes_app_store_version?) ||
+               UI.user_error!("Версия #{version.version_string} ждёт проверки, но заявка не найдена: отмените её в App Store Connect")
+  submission.cancel_submission
+  deadline = Time.now + 600
+  loop do
+    state = Spaceship::ConnectAPI::AppStoreVersion.get(app_store_version_id: version.id).app_version_state
+    canceling = Spaceship::ConnectAPI::ReviewSubmission.get(review_submission_id: submission.id).state == "CANCELING"
+    break if %w[DEVELOPER_REJECTED PREPARE_FOR_SUBMISSION].include?(state) && !canceling
+    UI.user_error!("Отмена проверки не завершилась за 10 минут: перезапустите с replace позже") if Time.now > deadline
+
+    sleep(15)
+  end
+end
+
 # Что делать сейчас: состояние App Store + изменения в git с последнего тега.
 def plan(app)
   found = app.get_app_store_versions(filter: { platform: "IOS" }, includes: "build")
@@ -36,10 +56,13 @@ def plan(app)
     git("diff", "-U0", tag, "HEAD", "--", ":/pubspec.yaml")
   )
   action, message = Decision.decide(
-    event: ENV.fetch("EVENT"), force: ENV["FORCE"] == "true", dry_run: ENV["DRY_RUN"] == "true",
+    event: ENV.fetch("EVENT"), force: ENV["FORCE"] == "true", replace: replace?, dry_run: ENV["DRY_RUN"] == "true",
     versions: versions, changed: changed
   )
-  version = Decision.version(versions, pubspec: File.read("../pubspec.yaml", encoding: "UTF-8")[/^version:\s*([\d.]+)/, 1]) if action == :release
+  if action == :release
+    pubspec = File.read("../pubspec.yaml", encoding: "UTF-8")[/^version:\s*([\d.]+)/, 1]
+    version = Decision.version(versions, pubspec: pubspec, replace: replace?)
+  end
   [action, message, version, found]
 end
 
@@ -103,9 +126,15 @@ platform :ios do
     # Загружает и ждёт обработки именно этого билда, тестерам ничего не раздаёт.
     upload_to_testflight(app_identifier: APP_ID, ipa: ENV.fetch("IPA"), skip_submission: true)
 
-    latest = recheck.call.max_by { |v| Gem::Version.new(v.version_string) }
+    found = recheck.call
+    latest = found.max_by { |v| Gem::Version.new(v.version_string) }
     locales = latest ? latest.get_app_store_version_localizations.map(&:locale) : []
     shots = screenshots_dir(locales)
+    # Всё, что может упасть без сети магазина, считаем до отмены проверки.
+    release_notes = locales.to_h { |l| [l, notes(l)] }
+    review = { notes: review_notes }
+    waiting = replace? && found.find { |v| (v.app_version_state || v.app_store_state) == "WAITING_FOR_REVIEW" }
+    cancel_review(app, waiting) if waiting
     upload_to_app_store(
       app_identifier: APP_ID,
       app_version: ENV.fetch("VERSION"),
@@ -115,8 +144,8 @@ platform :ios do
       screenshots_path: shots,
       overwrite_screenshots: !shots.nil?,
       metadata_path: Dir.mktmpdir, # пусто: меняем только «Что нового» и заметку для проверки
-      release_notes: locales.to_h { |l| [l, notes(l)] },
-      app_review_information: { notes: review_notes },
+      release_notes: release_notes,
+      app_review_information: review,
       submit_for_review: true,
       automatic_release: true,
       force: true,

@@ -14,20 +14,26 @@ module Decision
   end
 
   # Возвращает [:release | :skip | :blocked, пояснение]. Незнакомое состояние — ошибка.
-  def self.decide(event:, force:, dry_run:, versions:, changed:)
+  def self.decide(event:, force:, dry_run:, versions:, changed:, replace: false)
     manual = event == "workflow_dispatch"
     force &&= manual
+    replace &&= manual
     latest = newest(versions)
     if latest && !(LIVE + BUSY + REJECTED + [DRAFT]).include?(latest.state)
       raise "Незнакомое состояние версии #{latest.number}: #{latest.state.inspect} — нужен человек"
     end
 
     # Пробный прогон с force ничего не отправляет, поэтому собирать можно и во время проверки.
-    busy = versions.find { |v| BUSY.include?(v.state) }
+    busy = versions.find { |v| BUSY.include?(v.state) && !(replace && v.state == "WAITING_FOR_REVIEW") }
     if busy && !(force && dry_run)
       return [:skip, "Версия #{busy.number} в состоянии #{busy.state}: не трогаю, ежедневный запуск повторит"]
     end
     return [:release, "Запуск с force"] if force
+
+    # DEVELOPER_REJECTED и черновик с билдом остаются после replace-запуска, упавшего после отмены проверки.
+    if replace && latest && (%w[WAITING_FOR_REVIEW DEVELOPER_REJECTED].include?(latest.state) || (latest.state == DRAFT && latest.build))
+      return [:release, "Замена версии #{latest.number} (#{latest.state})"]
+    end
 
     if latest && REJECTED.include?(latest.state)
       return [:blocked, "Версия #{latest.number} отклонена (#{latest.state}): посмотрите сами, потом ручной запуск с force"]
@@ -41,9 +47,9 @@ module Decision
   end
 
   # pubspec — версия из pubspec.yaml; без неё берётся патч живой версии +1.
-  def self.version(versions, pubspec: nil)
+  def self.version(versions, pubspec: nil, replace: false)
     latest = newest(versions)
-    return latest.number if latest && REJECTED.include?(latest.state)
+    return latest.number if !replace && latest && REJECTED.include?(latest.state)
 
     live = newest(versions.select { |v| LIVE.include?(v.state) })
     if pubspec
@@ -72,8 +78,8 @@ end
 if __FILE__ == $PROGRAM_NAME
   check = ->(ok) { raise "самопроверка не прошла: строка #{caller_locations(1, 1)[0].lineno}" unless ok }
   v = ->(number, state, build = nil) { Decision::Version.new(number, state, build) }
-  act = lambda do |versions, changed: true, force: false, dry_run: false, event: "push"|
-    Decision.decide(event: event, force: force, dry_run: dry_run, versions: versions, changed: changed)[0]
+  act = lambda do |versions, changed: true, force: false, dry_run: false, event: "push", replace: false|
+    Decision.decide(event: event, force: force, dry_run: dry_run, versions: versions, changed: changed, replace: replace)[0]
   end
   live = v.call("1.0", "READY_FOR_DISTRIBUTION")
 
@@ -95,10 +101,20 @@ if __FILE__ == $PROGRAM_NAME
   check.call((act.call([live, v.call("1.0.1", "SOMETHING_NEW")]) rescue :error) == :error)
   check.call((act.call([v.call("1.0", nil)]) rescue :error) == :error)
 
+  swap = ->(*versions, event: "workflow_dispatch") { act.call([live, *versions], changed: false, replace: true, event: event) }
+  check.call(swap.call(v.call("1.0.1", "WAITING_FOR_REVIEW", true)) == :release)
+  check.call(swap.call(v.call("1.0.1", "WAITING_FOR_REVIEW", true), event: "schedule") == :skip)
+  (Decision::BUSY - ["WAITING_FOR_REVIEW"]).each { |state| check.call(swap.call(v.call("1.0.1", state)) == :skip) }
+  check.call(swap.call(v.call("1.0.1", "DEVELOPER_REJECTED", true)) == :release)
+  check.call(swap.call(v.call("1.0.1", "PREPARE_FOR_SUBMISSION", true)) == :release)
+  %w[REJECTED METADATA_REJECTED].each { |state| check.call(swap.call(v.call("1.0.1", state)) == :blocked) }
+
   check.call(Decision.version([live]) == "1.0.1")
   check.call(Decision.version([v.call("1.0.9", "READY_FOR_SALE"), v.call("1.1", "PREPARE_FOR_SUBMISSION")]) == "1.0.10")
   check.call(Decision.version([live, v.call("1.0.1", "REJECTED")], pubspec: "1.0.5") == "1.0.1")
   check.call(Decision.version([v.call("1.0", "PREPARE_FOR_SUBMISSION")]) == "1.0")
+  check.call(Decision.version([live, v.call("1.0.1", "DEVELOPER_REJECTED")], pubspec: "1.0.5", replace: true) == "1.0.5")
+  check.call((Decision.version([live, v.call("1.0.1", "DEVELOPER_REJECTED")], pubspec: "1.0", replace: true) rescue :error) == :error)
   check.call(Decision.version([live], pubspec: "1.0.39") == "1.0.39")
   check.call((Decision.version([live], pubspec: "1.0") rescue :error) == :error)
 
