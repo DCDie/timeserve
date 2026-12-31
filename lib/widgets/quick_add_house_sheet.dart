@@ -255,10 +255,7 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
             // Подпись и переключатель — один элемент для читалки экрана.
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(
-                _createNewTerritory ? 'Новый участок' : 'Существующий участок',
-                style: theme.textTheme.titleSmall,
-              ),
+              title: Text('Новый участок', style: theme.textTheme.titleSmall),
               value: _createNewTerritory,
               onChanged: (value) {
                 setState(() {
