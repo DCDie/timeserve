@@ -20,7 +20,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32.0),
+        // Снизу место под кнопку «+».
+        padding: const EdgeInsets.fromLTRB(32, 32, 32, 88),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -34,8 +35,8 @@ class EmptyState extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.mutedText,
-                  ),
+                color: Theme.of(context).colorScheme.mutedText,
+              ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 24),
@@ -50,4 +51,3 @@ class EmptyState extends StatelessWidget {
     );
   }
 }
-

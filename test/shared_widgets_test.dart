@@ -58,6 +58,18 @@ void main() {
     expect(find.text('ОК'), findsOneWidget);
   });
 
+  testWidgets('календарь не растёт вместе с крупным шрифтом', (tester) async {
+    await pump(
+      tester,
+      DateChips(value: DateTime(2020, 12, 15), onChanged: (_) {}),
+      textScale: 2,
+    );
+    await tester.tap(find.text('Другой день'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(CalendarDatePicker));
+    expect(MediaQuery.textScalerOf(context).scale(10), 13);
+  });
+
   testWidgets('подпись даты', (tester) async {
     await pump(
       tester,

@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../widgets/date_chips.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers/territory_houses_provider.dart' show pluralRu;
@@ -45,6 +47,7 @@ class MeetingChips extends StatelessWidget {
       initialDate: current != null && current.isAfter(today) ? current : today,
       firstDate: today,
       lastDate: DateTime(today.year + 5),
+      builder: clampedPicker,
     );
     if (picked != null) onChanged(picked);
   }

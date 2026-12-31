@@ -9,4 +9,7 @@ extension StatusColors on ColorScheme {
 
   /// Второстепенный текст вместо Colors.grey.
   Color get mutedText => onSurfaceVariant;
+
+  /// Метки на карте: плитки светлые и в тёмной теме.
+  Color get mapPin => brightness == Brightness.dark ? errorContainer : error;
 }

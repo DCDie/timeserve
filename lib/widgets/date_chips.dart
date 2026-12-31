@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+/// При крупном шрифте сетка календаря обрезает числа до первой цифры.
+Widget clampedPicker(BuildContext context, Widget? child) =>
+    MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!);
+
 /// «Сегодня», «Вчера», «Другой день» и выбранная дата словами под ними.
 class DateChips extends StatelessWidget {
   final DateTime value;
@@ -22,6 +26,7 @@ class DateChips extends StatelessWidget {
           : date,
       firstDate: first,
       lastDate: today,
+      builder: clampedPicker,
     );
     if (picked != null) onChanged(picked);
   }

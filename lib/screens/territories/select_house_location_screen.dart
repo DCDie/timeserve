@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../utils/status_colors.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -116,7 +117,7 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Выбрать геометку',
+        title: 'Геометка',
         leading: IconButton(
           tooltip: 'Назад',
           icon: const Icon(Icons.arrow_back),
@@ -158,7 +159,7 @@ class _SelectHouseLocationScreenState extends State<SelectHouseLocationScreen> {
                       child: Icon(
                         Icons.location_on,
                         size: 44,
-                        color: Theme.of(context).colorScheme.error,
+                        color: Theme.of(context).colorScheme.mapPin,
                       ),
                     ),
                 ],

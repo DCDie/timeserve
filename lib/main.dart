@@ -157,6 +157,11 @@ ThemeData buildAppTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     ),
+    // На 320 с крупным шрифтом стандартные поля диалога рвут слова.
+    dialogTheme: const DialogThemeData(
+      insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
     navigationBarTheme: const NavigationBarThemeData(height: 64),
     chipTheme: const ChipThemeData(showCheckmark: false),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),

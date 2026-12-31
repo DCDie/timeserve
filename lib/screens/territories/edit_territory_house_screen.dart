@@ -295,7 +295,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                             child: Icon(
                               Icons.location_on,
                               size: 48,
-                              color: colors.error,
+                              color: colors.mapPin,
                             ),
                           ),
                       ],
@@ -526,7 +526,7 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
       child: Scaffold(
         appBar: CustomAppBar(
           title: !widget.isEditMode
-              ? 'Добавить дом/квартиру'
+              ? 'Дом или квартира'
               : widget.house!.unitType == HouseUnitType.house
               ? 'Правка дома'
               : 'Правка квартиры',
@@ -602,7 +602,9 @@ class _EditTerritoryHouseScreenState extends State<EditTerritoryHouseScreen> {
                     TextFormField(
                       controller: _labelController,
                       decoration: InputDecoration(
-                        labelText: 'Метка (например, дом 12 или кв. 34)',
+                        labelText: 'Метка',
+                        helperText: 'Например: дом 12 или кв. 34',
+                        helperMaxLines: 3,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

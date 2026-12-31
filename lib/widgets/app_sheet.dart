@@ -66,7 +66,7 @@ class AppSheet extends StatelessWidget {
                         child: Text(
                           title,
                           style: theme.textTheme.titleLarge,
-                          maxLines: 2,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

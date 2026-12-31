@@ -252,28 +252,22 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
         children: [
           // Territory selector
           if (territories.isNotEmpty)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _createNewTerritory
-                        ? 'Новый участок'
-                        : 'Существующий участок',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                Switch(
-                  value: _createNewTerritory,
-                  onChanged: (value) {
-                    setState(() {
-                      _createNewTerritory = value;
-                      if (!value && _selectedTerritory == null) {
-                        _selectedTerritory = territories.first;
-                      }
-                    });
-                  },
-                ),
-              ],
+            // Подпись и переключатель — один элемент для читалки экрана.
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                _createNewTerritory ? 'Новый участок' : 'Существующий участок',
+                style: theme.textTheme.titleSmall,
+              ),
+              value: _createNewTerritory,
+              onChanged: (value) {
+                setState(() {
+                  _createNewTerritory = value;
+                  if (!value && _selectedTerritory == null) {
+                    _selectedTerritory = territories.first;
+                  }
+                });
+              },
             ),
           const SizedBox(height: 8),
           if (_createNewTerritory)
@@ -344,8 +338,11 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
             autofocus: false,
             decoration: InputDecoration(
               labelText: _unitType == HouseUnitType.house
-                  ? 'Номер дома (например, 12)'
-                  : 'Номер квартиры (например, 34)',
+                  ? 'Номер дома'
+                  : 'Номер квартиры',
+              helperText: _unitType == HouseUnitType.house
+                  ? 'Например: 12'
+                  : 'Например: 34',
               prefixIcon: const Icon(Icons.home_outlined),
               errorMaxLines: 3,
             ),
@@ -374,41 +371,7 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
           const SizedBox(height: 12),
 
           // Geolocation + photo quick actions
-          // Плитки одной высоты, даже когда подпись одной в две строки.
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _QuickActionTile(
-                    icon: hasGeo ? Icons.check_circle : Icons.my_location,
-                    label: hasGeo ? 'Геометка добавлена' : 'Текущая геолокация',
-                    isLoading: _isLocating,
-                    active: hasGeo,
-                    onTap: _captureLocation,
-                    onClear: hasGeo
-                        ? () => setState(() {
-                            _latitude = null;
-                            _longitude = null;
-                          })
-                        : null,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _QuickActionTile(
-                    icon: hasPhoto
-                        ? Icons.check_circle
-                        : Icons.add_a_photo_outlined,
-                    label: hasPhoto ? 'Фото готово' : 'Добавить фото',
-                    active: hasPhoto,
-                    onTap: _showPhotoSourceSheet,
-                    onClear: hasPhoto ? _removePhoto : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _quickTiles(context, hasGeo: hasGeo, hasPhoto: hasPhoto),
 
           if (hasPhoto) ...[
             const SizedBox(height: 12),
@@ -421,6 +384,52 @@ class _QuickAddHouseSheetState extends State<QuickAddHouseSheet> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Плитки одной высоты, даже когда подпись одной в две строки; при крупном
+  /// шрифте — друг под другом, иначе слова рвутся.
+  Widget _quickTiles(
+    BuildContext context, {
+    required bool hasGeo,
+    required bool hasPhoto,
+  }) {
+    final geo = _QuickActionTile(
+      icon: hasGeo ? Icons.check_circle : Icons.my_location,
+      label: hasGeo ? 'Геометка добавлена' : 'Текущая геолокация',
+      isLoading: _isLocating,
+      active: hasGeo,
+      onTap: _captureLocation,
+      onClear: hasGeo
+          ? () => setState(() {
+              _latitude = null;
+              _longitude = null;
+            })
+          : null,
+    );
+    final photo = _QuickActionTile(
+      icon: hasPhoto ? Icons.check_circle : Icons.add_a_photo_outlined,
+      label: hasPhoto ? 'Фото готово' : 'Добавить фото',
+      active: hasPhoto,
+      onTap: _showPhotoSourceSheet,
+      onClear: hasPhoto ? _removePhoto : null,
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [geo, photo],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Expanded(child: geo),
+          Expanded(child: photo),
         ],
       ),
     );

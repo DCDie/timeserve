@@ -342,6 +342,14 @@ class _StatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    // При крупном шрифте значение под подписью: рядом подпись рвётся по буквам.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final valueText = Text(
+      value,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: colors.onSurfaceVariant,
+      ),
+    );
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
@@ -353,6 +361,7 @@ class _StatRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: theme.textTheme.bodyLarge),
+                  if (stacked && value.isNotEmpty) valueText,
                   if (subtitle?.isNotEmpty ?? false)
                     Text(
                       subtitle!,
@@ -361,13 +370,7 @@ class _StatRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 16),
-            Text(
-              value,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
+            if (!stacked) ...[const SizedBox(width: 16), valueText],
             const SizedBox(width: 16),
             // Пустое место держит значения в одну колонку.
             SizedBox(
