@@ -10,14 +10,25 @@
 		11623D949659532D5E42E008 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7AF7EEF1AEEE82555657B6B4 /* Pods_RunnerTests.framework */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		1A6BE58DB7FEC6736E5EED70 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6131B6F5BD9995F49A6E684F /* Pods_Runner.framework */; };
+		1B76CB384015C6A590C243A0 /* TimeServeWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1413135AEE7DEDCC61A4C4DB /* TimeServeWatchApp.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		41C91624EDC271D17BBA4C38 /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D067A52B9C3F71843738D89A /* WatchStore.swift */; };
+		4AA14319A3D561B9C7BD1A0A /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D067A52B9C3F71843738D89A /* WatchStore.swift */; };
+		6259CA99EB8CA2AE3F6143BB /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BD8F94BF614B21DFB981C2 /* Style.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		A1C0DE0226000000000000A2 /* GlassViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0126000000000000A1 /* GlassViews.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		7FF414F4F21EF7C33D9B72CE /* TimeServeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 69877597DB51BA7CDBEDF195 /* TimeServeWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		A72559EC9F052F526C52E901 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1A6D4B720A456DA53F603D /* Model.swift */; };
+		AC598B6065844F187497A7A2 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1805A2D2FFBFEEF8987777 /* WatchBridge.swift */; };
+		BA13CA14939ACBDB62ED6517 /* TimeServeWatchWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6565595ECD0B1A2EFAD626FB /* TimeServeWatchWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D25E6320A9127609B277D30D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1C45451BE13AAA03E661752A /* Assets.xcassets */; };
+		D674A4C75EEE8E2D21B654DF /* TimeServeWatchWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991780036564A87EDA6197C7 /* TimeServeWatchWidget.swift */; };
+		EE0CD619E0D2DE1DDC247680 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 961CF1BF49FFEAA82179EC0E /* Views.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,9 +39,34 @@
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
 		};
+		A4F5FC2118217D96322BC8C6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F37BF185046CCC7A50A191F7;
+			remoteInfo = TimeServeWatchWidget;
+		};
+		F806DA10FEE51FE399C2A94C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AF31308E74B63E8363318501;
+			remoteInfo = TimeServeWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		89449498C2E474078CA9F4E7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BA13CA14939ACBDB62ED6517 /* TimeServeWatchWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9705A1C41CF9048500538489 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -41,25 +77,47 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BF3A11840B42D142EFCD1A67 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				7FF414F4F21EF7C33D9B72CE /* TimeServeWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		1413135AEE7DEDCC61A4C4DB /* TimeServeWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimeServeWatchApp.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		14A7D71B2D6FB263810E25E1 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
+		1C45451BE13AAA03E661752A /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1FA255B56EB385717E484B69 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		29D1B10C9CB3956686952B39 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		303BE8A85357695296280293 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		30BD8F94BF614B21DFB981C2 /* Style.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		34AB121132E2AC445E539D8E /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
+		3574564566038142A9C9BD20 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		3826BC79ACC94E347811F2B7 /* Watch.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = Watch.xcconfig; path = Flutter/Watch.xcconfig; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		4DA9C672FFF9591108FE26E4 /* TimeServeWatch.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TimeServeWatch.entitlements; sourceTree = "<group>"; };
 		6131B6F5BD9995F49A6E684F /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		6565595ECD0B1A2EFAD626FB /* TimeServeWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeServeWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		69877597DB51BA7CDBEDF195 /* TimeServeWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeServeWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A1C0DE0126000000000000A1 /* GlassViews.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlassViews.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AF7EEF1AEEE82555657B6B4 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		7B1805A2D2FFBFEEF8987777 /* WatchBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
+		961CF1BF49FFEAA82179EC0E /* Views.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -67,11 +125,29 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		991780036564A87EDA6197C7 /* TimeServeWatchWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimeServeWatchWidget.swift; sourceTree = "<group>"; };
 		A731AAE031B30A8BF70BA055 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		BC2F2219C9495AB892797ACB /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		D067A52B9C3F71843738D89A /* WatchStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
+		DA1A6D4B720A456DA53F603D /* Model.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
+		E5B9753B5CE0B0DE3B7BDCF7 /* TimeServeWatchWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TimeServeWatchWidget.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		08121B63090FEE69B7E38F79 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8DE4438524DE43AED6421168 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -92,6 +168,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0C2CADAE6D89FF620F12BF78 /* TimeServeWatchWidget */ = {
+			isa = PBXGroup;
+			children = (
+				991780036564A87EDA6197C7 /* TimeServeWatchWidget.swift */,
+				1FA255B56EB385717E484B69 /* Info.plist */,
+				E5B9753B5CE0B0DE3B7BDCF7 /* TimeServeWatchWidget.entitlements */,
+			);
+			name = TimeServeWatchWidget;
+			path = TimeServeWatchWidget;
+			sourceTree = "<group>";
+		};
 		3062A2C5FE7936BBFFAC3193 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -123,6 +210,15 @@
 			path = Pods;
 			sourceTree = "<group>";
 		};
+		830C667C76E212053CA02E6D /* TimeServeWatchShared */ = {
+			isa = PBXGroup;
+			children = (
+				D067A52B9C3F71843738D89A /* WatchStore.swift */,
+			);
+			name = TimeServeWatchShared;
+			path = TimeServeWatchShared;
+			sourceTree = "<group>";
+		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
 			isa = PBXGroup;
 			children = (
@@ -131,6 +227,7 @@
 				9740EEB21CF90195004384FC /* Debug.xcconfig */,
 				7AFA3C8E1D35360C0083082E /* Release.xcconfig */,
 				9740EEB31CF90195004384FC /* Generated.xcconfig */,
+				3826BC79ACC94E347811F2B7 /* Watch.xcconfig */,
 			);
 			name = Flutter;
 			sourceTree = "<group>";
@@ -144,6 +241,9 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				512DF1633F70FDBEEC69BA78 /* Pods */,
 				3062A2C5FE7936BBFFAC3193 /* Frameworks */,
+				830C667C76E212053CA02E6D /* TimeServeWatchShared */,
+				E4911141EDB431A6517ED928 /* TimeServeWatch */,
+				0C2CADAE6D89FF620F12BF78 /* TimeServeWatchWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -152,6 +252,8 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
+				69877597DB51BA7CDBEDF195 /* TimeServeWatch.app */,
+				6565595ECD0B1A2EFAD626FB /* TimeServeWatchWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -168,8 +270,24 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				A1C0DE0126000000000000A1 /* GlassViews.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				7B1805A2D2FFBFEEF8987777 /* WatchBridge.swift */,
 			);
 			path = Runner;
+			sourceTree = "<group>";
+		};
+		E4911141EDB431A6517ED928 /* TimeServeWatch */ = {
+			isa = PBXGroup;
+			children = (
+				DA1A6D4B720A456DA53F603D /* Model.swift */,
+				30BD8F94BF614B21DFB981C2 /* Style.swift */,
+				1413135AEE7DEDCC61A4C4DB /* TimeServeWatchApp.swift */,
+				961CF1BF49FFEAA82179EC0E /* Views.swift */,
+				1C45451BE13AAA03E661752A /* Assets.xcassets */,
+				3574564566038142A9C9BD20 /* Info.plist */,
+				4DA9C672FFF9591108FE26E4 /* TimeServeWatch.entitlements */,
+			);
+			name = TimeServeWatch;
+			path = TimeServeWatch;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -204,11 +322,13 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				BF3A11840B42D142EFCD1A67 /* Embed Watch Content */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				52784713733B67DD92410662 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -217,6 +337,42 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		AF31308E74B63E8363318501 /* TimeServeWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E497AC46B1BA39169D027D3 /* Build configuration list for PBXNativeTarget "TimeServeWatch" */;
+			buildPhases = (
+				6E38143C1EB4E5957CA175D1 /* Sources */,
+				8DE4438524DE43AED6421168 /* Frameworks */,
+				8756A167BD9FD65360143F8D /* Resources */,
+				89449498C2E474078CA9F4E7 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				262425A347B633B1C9041656 /* PBXTargetDependency */,
+			);
+			name = TimeServeWatch;
+			productName = TimeServeWatch;
+			productReference = 69877597DB51BA7CDBEDF195 /* TimeServeWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F37BF185046CCC7A50A191F7 /* TimeServeWatchWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FDE2F65405DA7199F708355B /* Build configuration list for PBXNativeTarget "TimeServeWatchWidget" */;
+			buildPhases = (
+				29C8768C753009E11AE4293E /* Sources */,
+				08121B63090FEE69B7E38F79 /* Frameworks */,
+				7DE6E77A316F8E9DAC8DF1C9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TimeServeWatchWidget;
+			productName = TimeServeWatchWidget;
+			productReference = 6565595ECD0B1A2EFAD626FB /* TimeServeWatchWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -235,6 +391,12 @@
 					97C146ED1CF9000F007C117D = {
 						CreatedOnToolsVersion = 7.3.1;
 						LastSwiftMigration = 1100;
+					};
+					AF31308E74B63E8363318501 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					F37BF185046CCC7A50A191F7 = {
+						CreatedOnToolsVersion = 27.3;
 					};
 				};
 			};
@@ -256,6 +418,8 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				AF31308E74B63E8363318501 /* TimeServeWatch */,
+				F37BF185046CCC7A50A191F7 /* TimeServeWatchWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -265,6 +429,21 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7DE6E77A316F8E9DAC8DF1C9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8756A167BD9FD65360143F8D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D25E6320A9127609B277D30D /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -360,11 +539,32 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		29C8768C753009E11AE4293E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4AA14319A3D561B9C7BD1A0A /* WatchStore.swift in Sources */,
+				D674A4C75EEE8E2D21B654DF /* TimeServeWatchWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		331C807D294A63A400263BE5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E38143C1EB4E5957CA175D1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				41C91624EDC271D17BBA4C38 /* WatchStore.swift in Sources */,
+				A72559EC9F052F526C52E901 /* Model.swift in Sources */,
+				6259CA99EB8CA2AE3F6143BB /* Style.swift in Sources */,
+				1B76CB384015C6A590C243A0 /* TimeServeWatchApp.swift in Sources */,
+				EE0CD619E0D2DE1DDC247680 /* Views.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -375,16 +575,29 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				A1C0DE0226000000000000A2 /* GlassViews.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
+				AC598B6065844F187497A7A2 /* WatchBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		262425A347B633B1C9041656 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TimeServeWatchWidget;
+			target = F37BF185046CCC7A50A191F7 /* TimeServeWatchWidget */;
+			targetProxy = A4F5FC2118217D96322BC8C6 /* PBXContainerItemProxy */;
+		};
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		52784713733B67DD92410662 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TimeServeWatch;
+			target = AF31308E74B63E8363318501 /* TimeServeWatch */;
+			targetProxy = F806DA10FEE51FE399C2A94C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -408,6 +621,35 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		144696D3271A2D8450A28D78 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3826BC79ACC94E347811F2B7 /* Watch.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TimeServeWatch/TimeServeWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = 5DPC939L5C;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeServeWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.timeserve.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Profile;
+		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -482,6 +724,35 @@
 			};
 			name = Profile;
 		};
+		25FD7478FA05A4094FBE044B /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3826BC79ACC94E347811F2B7 /* Watch.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TimeServeWatchWidget/TimeServeWatchWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = 5DPC939L5C;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeServeWatchWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.timeserve.app.watchkitapp.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Profile;
+		};
 		331C8088294A63A400263BE5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 303BE8A85357695296280293 /* Pods-RunnerTests.debug.xcconfig */;
@@ -531,6 +802,35 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
 			};
 			name = Profile;
+		};
+		4026DD341ACD680124E20032 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3826BC79ACC94E347811F2B7 /* Watch.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TimeServeWatch/TimeServeWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = 5DPC939L5C;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeServeWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.timeserve.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
 		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -688,6 +988,93 @@
 			};
 			name = Release;
 		};
+		9A41329774922A364F60CCFD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3826BC79ACC94E347811F2B7 /* Watch.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TimeServeWatchWidget/TimeServeWatchWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = 5DPC939L5C;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeServeWatchWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.timeserve.app.watchkitapp.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		ADDF3D86C773DD12B79427CA /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3826BC79ACC94E347811F2B7 /* Watch.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TimeServeWatchWidget/TimeServeWatchWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = 5DPC939L5C;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeServeWatchWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.timeserve.app.watchkitapp.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		FC1A73C20F551B4AE164B543 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3826BC79ACC94E347811F2B7 /* Watch.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TimeServeWatch/TimeServeWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = 5DPC939L5C;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeServeWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.timeserve.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -697,6 +1084,16 @@
 				331C8088294A63A400263BE5 /* Debug */,
 				331C8089294A63A400263BE5 /* Release */,
 				331C808A294A63A400263BE5 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E497AC46B1BA39169D027D3 /* Build configuration list for PBXNativeTarget "TimeServeWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4026DD341ACD680124E20032 /* Debug */,
+				FC1A73C20F551B4AE164B543 /* Release */,
+				144696D3271A2D8450A28D78 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -717,6 +1114,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FDE2F65405DA7199F708355B /* Build configuration list for PBXNativeTarget "TimeServeWatchWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A41329774922A364F60CCFD /* Debug */,
+				ADDF3D86C773DD12B79427CA /* Release */,
+				25FD7478FA05A4094FBE044B /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

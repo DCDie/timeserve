@@ -1,0 +1,2 @@
+// Версии часов всегда равны версиям приложения iPhone.
+#include "Generated.xcconfig"
