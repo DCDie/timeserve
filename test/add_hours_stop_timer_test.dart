@@ -88,4 +88,39 @@ void main() {
     expect(provider.isTimerRunning, isTrue);
     provider.dispose();
   });
+
+  testWidgets('таймер записан с часов: форма не пишет вторую запись', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    await openForm(tester, stopOnSave: true);
+    await tester.runAsync(() async {
+      await provider.setTimer(null, saved: true);
+      provider.startTimer();
+    });
+    final newer = provider.timerStartTime;
+
+    await save(tester);
+    expect(find.text('Этот таймер уже записан на часах'), findsOneWidget);
+    expect(provider.hourEntries, isEmpty);
+    expect(provider.timerStartTime, newer);
+    provider.dispose();
+  });
+
+  testWidgets('таймер сброшен без записи: запись есть, новый таймер идёт', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    await openForm(tester, stopOnSave: true);
+    await tester.runAsync(() async {
+      await provider.setTimer(null);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      provider.startTimer();
+    });
+
+    await save(tester);
+    expect(provider.hourEntries, hasLength(1));
+    expect(provider.isTimerRunning, isTrue);
+    provider.dispose();
+  });
 }

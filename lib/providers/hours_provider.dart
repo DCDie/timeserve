@@ -246,8 +246,9 @@ class HoursProvider with ChangeNotifier {
   void startTimer() {
     if (_isTimerRunning) return;
 
-    _runTimer(DateTime.now());
-    _persistTimerStart(_timerStartTime);
+    final start = DateTime.now();
+    _runTimer(start);
+    _saveTimer(start);
 
     notifyListeners();
   }
@@ -262,22 +263,82 @@ class HoursProvider with ChangeNotifier {
     });
   }
 
-  Future<void> _persistTimerStart(DateTime? value) async {
+  void _cancelTimer() {
+    _isTimerRunning = false;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  // Обе записи уходят в Hive сразу, иначе поздняя затрёт новый запуск.
+  Future<void> _writeTimer(
+    DateTime? start, {
+    DateTime? ended,
+    bool saved = false,
+  }) => Future.wait([
+    if (ended != null) ...[
+      for (final s in [
+        ended.millisecondsSinceEpoch,
+        ..._storageService.timerAliases,
+      ])
+        _storageService.addEndedTimer(s, saved),
+      _storageService.setTimerAliases(const []),
+    ],
+    _storageService.setTimerStart(start),
+  ]);
+
+  Future<void> _saveTimer(
+    DateTime? start, {
+    DateTime? ended,
+    bool saved = false,
+  }) async {
     try {
-      await _storageService.setTimerStart(value);
+      await _writeTimer(start, ended: ended, saved: saved);
     } catch (e) {
       debugPrint('Error saving timer start: $e');
     }
   }
 
-  /// Остановить таймер
-  void stopTimer() {
+  /// Для часов: [start] переносит запуск, null останавливает. Сначала диск,
+  /// ошибка уходит наверх — без записи команду нельзя подтверждать.
+  Future<void> setTimer(DateTime? start, {bool saved = false}) async {
+    final ended = start == null && _isTimerRunning ? _timerStartTime : null;
+    await _writeTimer(start, ended: ended, saved: saved);
+    _cancelTimer();
+    if (start == null) {
+      _timerStartTime = null;
+    } else {
+      _runTimer(start);
+    }
+    notifyListeners();
+  }
+
+  /// Идёт ли сейчас таймер с запуском [start], своим или слитым с ним.
+  bool isRunningTimer(int start) =>
+      _isTimerRunning &&
+      (_timerStartTime!.millisecondsSinceEpoch == start ||
+          _storageService.timerAliases.contains(start));
+
+  bool isTimerSaved(int start) =>
+      _storageService.endedTimerSaved(start) == true;
+
+  /// Время таймера [start] записано; другой, идущий сейчас, не трогаем.
+  void finishTimer(int start) {
+    if (isRunningTimer(start)) {
+      stopTimer(saved: true);
+    } else {
+      _storageService
+          .addEndedTimer(start, true)
+          .catchError((Object e) => debugPrint('Error saving timer: $e'));
+    }
+  }
+
+  /// Остановить таймер; [saved] — его время уже записано.
+  void stopTimer({bool saved = false}) {
     if (!_isTimerRunning) return;
 
-    _isTimerRunning = false;
-    _timer?.cancel();
-    _timer = null;
-    _persistTimerStart(null);
+    final ended = _timerStartTime;
+    _cancelTimer();
+    _saveTimer(null, ended: ended, saved: saved);
 
     notifyListeners();
   }

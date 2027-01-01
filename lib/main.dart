@@ -17,6 +17,7 @@ import 'providers/visit_records_provider.dart';
 import 'providers/visits_provider.dart';
 import 'screens/home/home_screen.dart';
 import 'services/storage_service.dart';
+import 'services/watch_sync.dart';
 import 'utils/app_accent.dart';
 import 'utils/stand_links.dart';
 import 'utils/status_colors.dart';
@@ -100,6 +101,16 @@ void main() async {
               ),
               ChangeNotifierProvider(
                 create: (_) => TerritoryHousesProvider(storageService),
+              ),
+              Provider(
+                lazy: false,
+                create: (context) => WatchSync(
+                  storageService,
+                  context.read<HoursProvider>(),
+                  context.read<VisitsProvider>(),
+                  context.read<SettingsProvider>(),
+                )..start(),
+                dispose: (_, sync) => sync.dispose(),
               ),
               ChangeNotifierProvider(create: (_) => StandBookingsProvider()),
               ChangeNotifierProvider(

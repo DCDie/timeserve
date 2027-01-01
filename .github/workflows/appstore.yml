@@ -113,6 +113,10 @@ jobs:
           xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/app.xcarchive" \
             CODE_SIGNING_ALLOWED=NO
+          # Экспорт берёт права из подписи: без неё часы и виджет потеряли бы общую группу.
+          watch="$RUNNER_TEMP/app.xcarchive/Products/Applications/Runner.app/Watch/TimeServeWatch.app"
+          codesign -f -s - --entitlements ios/TimeServeWatchWidget/TimeServeWatchWidget.entitlements "$watch"/PlugIns/TimeServeWatchWidget.appex
+          codesign -f -s - --entitlements ios/TimeServeWatch/TimeServeWatch.entitlements "$watch"
 
       - name: Подписать и экспортировать
         if: steps.decide.outputs.release == 'true'
@@ -147,6 +151,13 @@ jobs:
           codesign --verify --deep --strict "$app"
           signature=$(codesign -dvv "$app" 2>&1)
           grep -qE '^Authority=(Apple|iPhone) Distribution' <<< "$signature"
+          watch="$app/Watch/TimeServeWatch.app"
+          for part in "$watch" "$watch/PlugIns/TimeServeWatchWidget.appex"; do
+            test "$(read_key CFBundleShortVersionString "$part/Info.plist")" = "$VERSION"
+            test "$(read_key CFBundleVersion "$part/Info.plist")" = "$BUILD_NUMBER"
+            rights=$(codesign -d --entitlements - --xml "$part" 2>/dev/null)
+            grep -q group.com.timeserve.app <<< "$rights"
+          done
           echo "IPA=$ipa" >> "$GITHUB_ENV"
 
       - name: Загрузить и отправить на проверку

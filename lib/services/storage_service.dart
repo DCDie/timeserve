@@ -141,6 +141,11 @@ class StorageService {
   static const String _lastMigrationBackupPathKey =
       'last_migration_backup_path';
   static const String _timerStartKey = 'timer_start';
+  static const String _watchDoneKey = 'watch_done';
+  static const String _watchRejectedKey = 'watch_rejected';
+  static const String _watchSavesKey = 'watch_saves';
+  static const String _endedTimersKey = 'ended_timers';
+  static const String _timerAliasesKey = 'timer_aliases';
 
   final String? _hiveDirectoryPathOverride;
   final bool _forceMigrationFailureForTesting;
@@ -438,6 +443,77 @@ class StorageService {
       await _storageMetaBoxInstance?.put(_timerStartKey, value);
     }
   }
+
+  // Apple Watch, правила — docs/APPLE_WATCH.md.
+  List<dynamic> _metaList(String key) =>
+      (_storageMetaBoxInstance?.get(key) as List?) ?? const [];
+
+  /// Дописывает в конец и оставляет последние [limit].
+  Future<void> _putLast(String key, List<dynamic> items, int limit) async {
+    await _storageMetaBoxInstance?.put(
+      key,
+      items.length > limit ? items.sublist(items.length - limit) : items,
+    );
+  }
+
+  List<String> get watchDoneIds => _metaList(_watchDoneKey).cast<String>();
+
+  Future<void> addWatchDoneId(String id) =>
+      _putLast(_watchDoneKey, [...watchDoneIds, id], 500);
+
+  List<String> get watchRejectedIds =>
+      _metaList(_watchRejectedKey).cast<String>();
+
+  Future<void> addWatchRejectedId(String id) => _putLast(_watchRejectedKey, [
+    ...watchRejectedIds.where((e) => e != id),
+    id,
+  ], 20);
+
+  /// Запуски таймеров, из которых часы сделали запись: нужны для отмены.
+  List<int>? watchSaveStarts(String id) {
+    for (final item in _metaList(_watchSavesKey).cast<List>()) {
+      if (item.first == id) return item.sublist(1).cast<int>();
+    }
+    return null;
+  }
+
+  Future<void> setWatchSaveStarts(String id, List<int> starts) =>
+      _putLast(_watchSavesKey, [
+        ..._metaList(_watchSavesKey).where((e) => (e as List).first != id),
+        [id, ...starts],
+      ], 50);
+
+  /// Другие запуски идущего таймера: слиты с ним, закончатся вместе.
+  List<int> get timerAliases => _metaList(_timerAliasesKey).cast<int>();
+
+  Future<void> setTimerAliases(List<int> starts) =>
+      _putLast(_timerAliasesKey, starts, 50);
+
+  /// null — таймер с этим запуском не заканчивался.
+  bool? endedTimerSaved(int start) {
+    for (final item in _metaList(_endedTimersKey).cast<List>()) {
+      if (item[0] == start) return item[1] as bool;
+    }
+    return null;
+  }
+
+  /// Уже записанный таймер остаётся записанным.
+  Future<void> addEndedTimer(int start, bool saved) =>
+      _putEndedTimer(start, saved || endedTimerSaved(start) == true);
+
+  /// После отмены записи.
+  Future<void> unsaveEndedTimer(int start) => _putEndedTimer(start, false);
+
+  /// Отмена продолжила таймер.
+  Future<void> removeEndedTimer(int start) => _putLast(_endedTimersKey, [
+    ..._metaList(_endedTimersKey).where((e) => (e as List)[0] != start),
+  ], 50);
+
+  Future<void> _putEndedTimer(int start, bool saved) =>
+      _putLast(_endedTimersKey, [
+        ..._metaList(_endedTimersKey).where((e) => (e as List)[0] != start),
+        [start, saved],
+      ], 50);
 
   // Hour Entries
   List<HourEntry> getAllHourEntries() {

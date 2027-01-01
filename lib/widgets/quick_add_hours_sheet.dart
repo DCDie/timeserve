@@ -86,6 +86,9 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
   late bool _showCredit;
   bool _isSaving = false;
   String? _errorText;
+  // Запуск таймера, из которого открыли форму: пока она открыта, часы могут
+  // его записать или запустить другой.
+  int? _timerStart;
 
   static int _toMinutes(double hours) => (hours * 60).round();
 
@@ -100,6 +103,12 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
       final now = DateTime.now();
       final date = widget.initialDate ?? now;
       _date = date.isAfter(now) || date.year < 2020 ? now : date;
+    }
+    if (widget.stopTimerOnSave) {
+      _timerStart = context
+          .read<HoursProvider>()
+          .timerStartTime
+          ?.millisecondsSinceEpoch;
     }
     _openedDate = _date;
     _openedMinutes = _toMinutes(entry?.hours ?? widget.initialHours ?? 0);
@@ -165,6 +174,11 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
           ..notes = notes;
         await provider.updateHourEntry(entry);
       } else {
+        final timer = _timerStart;
+        if (timer != null && provider.isTimerSaved(timer)) {
+          setState(() => _errorText = 'Этот таймер уже записан на часах');
+          return;
+        }
         await provider.addHourEntry(
           HourEntry(
             date: _date,
@@ -173,7 +187,7 @@ class _QuickAddHoursSheetState extends State<QuickAddHoursSheet> {
             notes: notes,
           ),
         );
-        if (widget.stopTimerOnSave) provider.stopTimer();
+        if (timer != null) provider.finishTimer(timer);
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
