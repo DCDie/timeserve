@@ -324,6 +324,30 @@ void main() {
     expect((await file.readAsBytes()).sublist(0, before.length), before);
   });
 
+  test('Android: start registers the handler and drains', () async {
+    sync.dispose();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    inbox.add(jsonEncode(cmd('a', 'save', t(1), minutes: 5)));
+    sync = WatchSync(storage, hours, VisitsProvider(storage), settings)
+      ..start();
+    await pumpEventQueue();
+    expect(entryIds(), ['watch-a']);
+    expect(inbox, isEmpty);
+
+    inbox.add(jsonEncode(cmd('b', 'save', t(2), minutes: 5)));
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('commands'),
+          ),
+          (_) {},
+        );
+    await pumpEventQueue();
+    expect(inbox, isEmpty);
+    expect(states.last['acked'], ['a', 'b']);
+  });
+
   test('state is pushed only on change', () async {
     await settings.updateServiceType(settings.settings.serviceType);
     final count = states.length;

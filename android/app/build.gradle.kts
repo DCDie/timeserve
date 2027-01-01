@@ -72,4 +72,5 @@ kotlin {
 
 dependencies {
     implementation("com.google.android.play:core:1.10.3")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
 }

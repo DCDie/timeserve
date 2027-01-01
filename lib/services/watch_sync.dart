@@ -12,7 +12,8 @@ import '../providers/visits_provider.dart';
 import '../widgets/ios_glass.dart' show isIos;
 import 'storage_service.dart';
 
-/// Выполняет команды часов и отправляет им состояние: docs/APPLE_WATCH.md.
+/// Выполняет команды Apple Watch и Wear OS и отправляет им состояние:
+/// docs/APPLE_WATCH.md, docs/WEAR_OS.md.
 class WatchSync {
   static const _channel = MethodChannel('timeserve/watch');
 
@@ -32,7 +33,8 @@ class WatchSync {
   WatchSync(this._storage, this._hours, this._visits, this._settings);
 
   void start() {
-    if (!isIos) return;
+    // Нативная часть есть только на телефонах.
+    if (!isIos && defaultTargetPlatform != TargetPlatform.android) return;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'commands') unawaited(drain());
     });
